@@ -1,5 +1,5 @@
 from pathlib import Path
-from jubi.core.repository.resume_repository import ResumeRepository
+from jubi.api.core.repository.resume_repository import ResumeRepository
 from jubi.exceptions.exceptions import (
     JobDescriptionError,
     NotificationError,

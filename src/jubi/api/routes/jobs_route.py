@@ -1,7 +1,11 @@
-from fastapi import APIRouter, HTTPException, status
+from typing import Annotated
+from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import JSONResponse
-from jubi.core.services import job_service, notification_service
-from jubi.core.models.Job import Job
+from jubi.api.core.repository.database import DatabaseController
+from jubi.api.core.repository.job_repository import JobRepository
+from jubi.api.core.services import notification_service
+from jubi.api.core.services.job_service import JobService
+from jubi.api.core.models.Job import Job
 from psycopg import Error
 from jubi.exceptions.exceptions import (
     JobDeletionError,
@@ -18,14 +22,21 @@ router = APIRouter(
 )
 
 
+def get_job_service():
+    with DatabaseController.get_database() as connection:
+        job_repository = JobRepository(connection)
+        service = JobService(job_repository)
+        yield service
+
+
 @router.get("/")
-def jobs():
+def jobs(service: Annotated[JobService, Depends(get_job_service)]):
     try:
-        result = job_service.get_all_jobs([])
+        result = service.get_all_jobs([])
         if result == []:
             return []
         else:
-            return [
+            response = [
                 (
                     row[0],
                     Job(
@@ -34,6 +45,7 @@ def jobs():
                 )
                 for row in result
             ]
+            return response
     except JobRetrievalError:
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -46,9 +58,11 @@ def jobs():
 
 
 @router.get("/history")
-def status_history(job_id: int):
+def status_history(
+    job_id: int, service: Annotated[JobService, Depends(get_job_service)]
+):
     try:
-        rows = job_service.get_status_history(job_id)
+        rows = service.get_status_history(job_id)
     except JobRetrievalError:
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -73,10 +87,10 @@ def status_history(job_id: int):
 
 
 @router.post("/", status_code=status.HTTP_201_CREATED)
-def add_job(job: Job):
+def add_job(job: Job, service: Annotated[JobService, Depends(get_job_service)]):
     notified = True
     try:
-        job_service.add_job(job.name, job.company, job.date_applied, job.status)
+        service.add_job(job.name, job.company, job.date_applied, job.status)
 
     except JobWriteError as e:
         return JSONResponse(
@@ -114,10 +128,9 @@ def add_job(job: Job):
 
 
 @router.delete("/", status_code=status.HTTP_200_OK)
-def delete_job(job_id: int):
-
+def delete_job(job_id: int, service: Annotated[JobService, Depends(get_job_service)]):
     try:
-        deleted_count = job_service.delete_job_from_db(job_id)
+        deleted_count = service.delete_job_from_db(job_id)
         if deleted_count != 0:
             return {"job_id": job_id, "deleted": True}
         else:
@@ -136,9 +149,13 @@ def delete_job(job_id: int):
 
 
 @router.patch("/", status_code=status.HTTP_200_OK)
-def update_job_status(job_id: int, new_status: str):
+def update_job_status(
+    job_id: int,
+    new_status: str,
+    service: Annotated[JobService, Depends(get_job_service)],
+):
     try:
-        rows = job_service.update_status(job_id, new_status)
+        rows = service.update_status(job_id, new_status)
         if rows != 0:
             return {"job_id": job_id, "new status": new_status, "updated": True}
         else:

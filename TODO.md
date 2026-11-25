@@ -5,7 +5,8 @@
 This is the only to-do list. Work from top to bottom. Only refactor code that the current task touches.
 
 ## Next session
-
+- [X] **Investigation Database Refactor Issue**
+    - After moving the repository and service for jobs to a class based dependency, i realized im handling transactions incorrectly and they close after a unit of work is done
 - [ ] **Status history** (`jubi history <job_id>`)
     - `add_job` and `update_job_status` already write to `status_history`; only the read side is missing
     - [X] Repository: query `status_history` by `job_id`, oldest first

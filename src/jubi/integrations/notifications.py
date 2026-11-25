@@ -3,7 +3,7 @@ import requests as r
 from pathlib import Path
 from dotenv import load_dotenv
 import os
-from jubi.core.models.ResumeAnalysis import ResumeModelResponse
+from jubi.api.core.models.ResumeAnalysis import ResumeModelResponse
 
 dotenv_path = Path(__file__).resolve().parents[3] / ".env"
 load_dotenv(dotenv_path=dotenv_path)

@@ -1,9 +1,21 @@
 from fastapi import FastAPI, status
 from jubi.api.routes.jobs_route import router as jobs_router
 from jubi.api.routes.resume_route import router as resume_router
+from dotenv import load_dotenv
+from pathlib import Path
+import os
+from contextlib import asynccontextmanager
+from jubi.api.core.repository.database import DatabaseController
 
 
-app = FastAPI()
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    connection = DatabaseController.get_database()
+    DatabaseController.init_database(connection)
+    yield
+
+
+app = FastAPI(lifespan=lifespan)
 app.include_router(jobs_router)
 app.include_router(resume_router)
 

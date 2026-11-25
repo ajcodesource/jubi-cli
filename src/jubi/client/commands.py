@@ -1,9 +1,9 @@
 import click
 from requests import ConnectionError, Response
 from jubi.client import controller
-from jubi.core.models.Job import Job, JobStatus
-from jubi.core.repository.resume_repository import ResumeRepository
-from jubi.core.services import resume_service
+from jubi.api.core.models.Job import Job, JobStatus
+from jubi.api.core.repository.resume_repository import ResumeRepository
+from jubi.api.core.services import resume_service
 from jubi.exceptions.exceptions import (
     JobDescriptionError,
     JobValidationError,
@@ -171,28 +171,35 @@ def update(job_id, status):
         click.echo(f"Job #{job_id}'s status was successfully updated to {status}")
 
 
-# TODO Handle 400 and Crash
 @click.command(name="analyze", help="Analyze your resume against a job description")
 @click.argument(
     "job_file", type=click.Path(exists=True, dir_okay=False, path_type=Path)
 )
 def analyze(job_file):
     try:
+        click.echo(f"Generating your analysis for {Path(job_file).name}")
         res = controller.getAnalysis(job_file)
     except ConnectionError:
         raise click.ClickException(SERVER_UNREACHABLE)
 
     if not res.ok:
-        if(res.status_code == 404):
-            raise click.ClickException(f"[ERROR] There are no resumes in Jubi to analyze")
-        elif(res.status_code == 500):
-            raise click.ClickException(f"[ERROR] Something went wrong. Try again later.")
+        if res.status_code == 404:
+            raise click.ClickException(
+                f"[ERROR] There are no resumes in Jubi to analyze"
+            )
+        elif res.status_code == 500:
+            raise click.ClickException(
+                f"[ERROR] Something went wrong. Try again later."
+            )
+        else:
+            raise click.ClickException(f"[ERROR] {_error_message(res)}")
     else:
-        click.echo("Your analysis will be sent to Discord. This may take a few minutes...")
-        if(res.json()["notification_sent"] == True):
+        if res.json()["notification_sent"] == True:
             click.echo("Your analysis has been sent to Discord.")
         else:
-            click.echo("Your analysis was successful but we were unable to reach Discord")
+            click.echo(
+                "Your analysis was successful but we were unable to reach Discord"
+            )
             click.echo("---Analysis---")
             click.echo(res.json()["response"])
 

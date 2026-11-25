@@ -1,4 +1,4 @@
-from jubi.core.models.ResumeAnalysis import ResumeModelResponse
+from jubi.api.core.models.ResumeAnalysis import ResumeModelResponse
 from dotenv import load_dotenv
 import os
 from google import genai

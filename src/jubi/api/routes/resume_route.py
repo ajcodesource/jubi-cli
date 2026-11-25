@@ -2,9 +2,9 @@ from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, status
 from fastapi.responses import JSONResponse
-from jubi.core.models.ResumeAnalysis import ResumeAnalysisRequest
-from jubi.core.repository.resume_repository import ResumeRepository
-from jubi.core.services.resume_service import ResumeService
+from jubi.api.core.models.ResumeAnalysis import ResumeAnalysisRequest
+from jubi.api.core.repository.resume_repository import ResumeRepository
+from jubi.api.core.services.resume_service import ResumeService
 from google.genai import errors
 import requests as req
 from jubi.exceptions.exceptions import (
@@ -77,7 +77,9 @@ def get_resume_analysis(request: ResumeAnalysisRequest):
             },
         )
     except ResumeAccessError as e:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No resumes found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="No resumes found"
+        )
 
     try:
         notify = Notifications()

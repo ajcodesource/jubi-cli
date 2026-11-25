@@ -1,7 +1,7 @@
 import os
 import psycopg as postgres
 import pytest
-from jubi.core.models.Job import Job, JobStatus
+from jubi.api.core.models.Job import Job, JobStatus
 
 
 @pytest.fixture

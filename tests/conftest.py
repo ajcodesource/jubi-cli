@@ -4,7 +4,7 @@ from dotenv import load_dotenv
 from psycopg import conninfo
 import psycopg
 import pytest
-from jubi.core.repository.database import DatabaseController
+from jubi.api.core.repository.database import DatabaseController
 from google.genai import errors
 
 dotenv_path = Path(__file__).resolve().parents[1] / ".env"
@@ -21,8 +21,8 @@ def get_database(monkeypatch):
     )
     monkeypatch.setenv("DATABASE", connection_string)
     connection = psycopg.connect(connection_string)
-    connection.execute("DROP TABLE IF EXISTS status_history, jobs")
-    DatabaseController.init_pg_database(connection)
+    connection.execute("DROP TABLE IF EXISTS users, status_history, jobs")
+    DatabaseController.init_database(connection)
     return connection_string
 
 
