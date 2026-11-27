@@ -28,6 +28,7 @@ This is the only to-do list. Work from top to bottom. Only refactor code that th
     - [ ] Architecture diagram (CLI → API → services → Postgres, resume storage, Gemini, Discord)
 3. [ ] **API tests** (`tests/test_api.py` is empty)
 4. [ ] **API authentication**
+    - [ ] Continue changing to a split schema between users and api_keys to allow for revocation and shifting
 5. [ ] **Background worker** for LLM and Discord requests
     - [ ] Create a `tasks` table in Postgres
 6. [ ] **Deploy to Azure**

@@ -21,7 +21,7 @@ def get_database(monkeypatch):
     )
     monkeypatch.setenv("DATABASE", connection_string)
     connection = psycopg.connect(connection_string)
-    connection.execute("DROP TABLE IF EXISTS users, status_history, jobs")
+    connection.execute("DROP TABLE IF EXISTS users, api_keys, status_history, jobs")
     DatabaseController.init_database(connection)
     return connection_string
 

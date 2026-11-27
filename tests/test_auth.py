@@ -8,6 +8,8 @@ from jubi.api.core.services.auth_service import AuthServiceAdmin
 from psycopg import conninfo
 from datetime import datetime, timezone
 
+from jubi.exceptions.exceptions import JubiAuthenticationError
+
 
 @pytest.fixture(autouse=True)
 def use_database(monkeypatch):
@@ -21,19 +23,20 @@ def use_database(monkeypatch):
 
     monkeypatch.setenv("DATABASE", connection_string)
     connection = psycopg.connect(connection_string)
-    connection.execute("""DROP TABLE IF EXISTS users, status_history, jobs""")
+    connection.execute("""DROP TABLE IF EXISTS api_keys, users, status_history, jobs""")
     DatabaseController.init_database(connection)
     return connection_string
 
 
 class Test_Auth_Service:
-    def test_create_api_key(self, use_database):
+    def test_add_user(self, use_database):
         with psycopg.connect(use_database) as conn:
             username = "akliamrous"
+            password = "themostsecurepassword123"
             before = datetime.now(timezone.utc)
             repo = AuthRepository(conn)
             service = AuthServiceAdmin(repo)
-            ret = service._admin_generate_API_key(username)
+            ret = service.add_user(username, password)
             after = datetime.now(timezone.utc)
 
             assert ret is not None
@@ -43,29 +46,51 @@ class Test_Auth_Service:
     def test_revoke_api_key(self, use_database):
         with psycopg.connect(use_database) as conn:
             username = "akliamrous"
-
+            password = "themostsecurepassword123"
             repo = AuthRepository(conn)
             service = AuthServiceAdmin(repo)
-            ret = service._admin_generate_API_key(username)
+            ret = service.add_user(username, password)
             assert ret is not None
             api_key = ret[1]
-            ret_revoke = service._admin_revoke_API_key(username, api_key)
+            ret_revoke = service.revoke_API_key(username, password, api_key)
             assert ret_revoke is not None
-            assert ret_revoke[2] is not None
 
     def test_authenticate_user(self, use_database):
         with psycopg.connect(use_database) as conn:
             username = "akliamrous"
+            password = "themostsecurepassword123"
             repo = AuthRepository(conn)
             service = AuthServiceAdmin(repo)
-            ret = service._admin_generate_API_key(username)
+            ret = service.add_user(username, password)
             assert ret is not None
             api_key = ret[1]
 
-            res = service.authorize_user(username, api_key)
-            assert res == True
+            res = service.authorize_user(username, password, api_key)
+            assert res is not None
 
-            res_bad = service.authorize_user(
-                username, "jubi_api_fakeapikey123422499585xq0q010"
-            )
-            assert res_bad == False
+    def test_authenticate_bad_api_key(self, use_database):
+        with psycopg.connect(use_database) as conn:
+            username = "akliamrous"
+            password = "themostsecurepassword123"
+            repo = AuthRepository(conn)
+            service = AuthServiceAdmin(repo)
+            ret = service.add_user(username, password)
+            assert ret is not None
+
+            with pytest.raises(JubiAuthenticationError):
+                service.authorize_user(
+                    username, password, "jubi_api_fakeapikey123422499585xq0q010"
+                )
+
+    def test_authenticate_bad_password(self, use_database):
+        with psycopg.connect(use_database) as conn:
+            username = "akliamrous"
+            password = "themostsecurepassword123"
+            repo = AuthRepository(conn)
+            service = AuthServiceAdmin(repo)
+            ret = service.add_user(username, password)
+            assert ret is not None
+            api_key = ret[1]
+
+            with pytest.raises(JubiAuthenticationError):
+                service.authorize_user(username, "bad_password", api_key)

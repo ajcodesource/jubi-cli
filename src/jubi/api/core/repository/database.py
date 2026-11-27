@@ -21,9 +21,7 @@ class DatabaseController:
     def init_database(connect: PGConnection):
         pg_conn = connect
         with pg_conn as conn:
-            # 2. Open a cursor to perform database operations
             with conn.transaction(), conn.cursor() as cur:
-                # Create a sample table
                 cur.execute("""
                     CREATE TABLE IF NOT EXISTS jobs (
                         job_id SERIAL PRIMARY KEY,
@@ -48,9 +46,18 @@ class DatabaseController:
                     CREATE TABLE IF NOT EXISTS users (
                         user_id SERIAL PRIMARY KEY,
                         username TEXT NOT NULL,
+                        password TEXT UNIQUE NOT NULL
+                    );
+                
+                """)
+
+                cur.execute("""
+                    CREATE TABLE IF NOT EXISTS api_keys (
+                        key_id SERIAL PRIMARY KEY,
+                        user_id INT REFERENCES users(user_id),
                         api_key TEXT UNIQUE NOT NULL,
                         created_on TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-                        revoked_on TIMESTAMPTZ 
+                        revoked_on TIMESTAMPTZ
                     );
                 
                 """)

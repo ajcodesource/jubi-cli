@@ -2,19 +2,9 @@ import click
 from requests import ConnectionError, Response
 from jubi.client import controller
 from jubi.api.core.models.Job import Job, JobStatus
-from jubi.api.core.repository.resume_repository import ResumeRepository
-from jubi.api.core.services import resume_service
-from jubi.exceptions.exceptions import (
-    JobDescriptionError,
-    JobValidationError,
-    NotificationError,
-    ResumeAccessError,
-    ResumeUploadError,
-)
+from jubi.exceptions.exceptions import JobValidationError
 from datetime import datetime, timezone
 from pathlib import Path
-
-from jubi.integrations.gemini.llm_client import LLM_Client
 
 
 SERVER_UNREACHABLE = "[ERROR] Could not connect to the server. Please try again later."
