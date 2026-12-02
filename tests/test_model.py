@@ -1,12 +1,11 @@
-import os
 import psycopg as postgres
 import pytest
 from jubi.api.core.models.Job import Job, JobStatus
 
 
 @pytest.fixture
-def db_connection():
-    conn = postgres.connect(os.environ["TESTDATABASE"])
+def db_connection(settings):
+    conn = postgres.connect(settings.testdatabase)
     try:
         yield conn
 

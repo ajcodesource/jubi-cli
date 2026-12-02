@@ -4,17 +4,16 @@ from pathlib import Path
 from dotenv import load_dotenv
 import os
 from jubi.api.core.models.ResumeAnalysis import ResumeModelResponse
+from jubi.api.config import config
 
-dotenv_path = Path(__file__).resolve().parents[3] / ".env"
-load_dotenv(dotenv_path=dotenv_path)
 
+settings = config.get_config()
 
 class Notifications:
     def __init__(self):
-
-        config = os.getenv("WEBHOOK")
+        config = settings.webhook
         if config is None:
-            raise RuntimeError(f"WEBHOOK is missing. Expected it in {dotenv_path}")
+            raise RuntimeError(f"WEBHOOK is missing.")
         self.webhook: str = config
 
     def update_notif(self, job_name, company):

@@ -44,8 +44,9 @@ class JobRepository(object):
             job_id = row[0]
             cur.execute(
                 QUERY2,
-                (job_id, "", status, datetime.now()),
+                (job_id, "", status, date_applied),
             )
+            return job_id
 
     def list_all_jobs(self, filters: list[str]):
 
@@ -77,7 +78,7 @@ class JobRepository(object):
             )
             check = select.fetchall()
             if check == []:
-                return False
+                return 0
             else:
                 # status_history rows reference this job, so they have to go first
                 cursor.execute(
@@ -95,10 +96,12 @@ class JobRepository(object):
                 )
             return cursor.rowcount
 
-    def update_job_status(self, job_id: int, new_status: str):
+    def update_job_status(
+        self, job_id: int, new_status: str, date_change: datetime | None = None
+    ):
 
         with self.db.transaction(), self.db.cursor() as cursor:
-            ex = cursor.execute(
+            cursor.execute(
                 """
                 SELECT * FROM jobs WHERE job_id = %s
                         
@@ -115,7 +118,12 @@ class JobRepository(object):
                     VALUES (%s, %s, %s, %s)
 
                 """,
-                    (job_id, jobs[0][4], new_status, datetime.now()),
+                    (
+                        job_id,
+                        jobs[0][4],
+                        new_status,
+                        datetime.now() if date_change is None else date_change,
+                    ),
                 )
                 cursor.execute(
                     """UPDATE jobs SET status = %s WHERE job_id = %s""",

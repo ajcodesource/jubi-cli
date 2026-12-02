@@ -1,16 +1,15 @@
 from datetime import date
-import os
 from unittest.mock import MagicMock
 from pathlib import Path
 import psycopg
 import pytest
-from psycopg import conninfo
 from jubi.api.core.repository.database import DatabaseController
 from jubi.api.core.repository import job_repository
 from jubi.api.core.repository.resume_repository import ResumeRepository
 from jubi.api.core.services import resume_service
 from jubi.api.core.services.job_service import JobService
 from jubi.exceptions.exceptions import (
+    JobDeletionError,
     JobRetrievalError,
     JobUpdateError,
     JobValidationError,
@@ -18,11 +17,10 @@ from jubi.exceptions.exceptions import (
 )
 from jubi.integrations.notifications import Notifications
 from google.genai import errors
-from google import genai
 from jubi.integrations.gemini.llm_client import LLM_Client
-import json
 import requests as r
 from fpdf import FPDF
+from psycopg.errors import DatabaseError
 
 
 def create_fake_resume(dir):
@@ -95,6 +93,15 @@ class TestAddJob:
             )
             job_service.add_job("Software Engineer", "Meta", "cool date", "labubu")
 
+    def test_add_job_returns_id_on_success(self):
+        fake_repo = MagicMock()
+        fake_repo.add_job.return_value = 1
+        job_service = JobService(fake_repo)
+        id_job = job_service.add_job(
+            "Software Engineer", "Meta", date(2026, 11, 11), "applied"
+        )
+        assert id_job == 1
+
 
 class TestListAllJobs:
     def test_list_jobs(self):
@@ -132,6 +139,14 @@ class TestListAllJobs:
         repo = job_repository.JobRepository(connection)
         job_service = JobService(repo)
         assert job_service.get_all_jobs(["Cool", "beans"]) == []
+
+    def test_list_jobs_throws_job_retrieval_error(self):
+        fake_repo = MagicMock()
+        fake_repo.list_all_jobs.side_effect = DatabaseError("Database Broke :(")
+        job_service = JobService(fake_repo)
+
+        with pytest.raises(JobRetrievalError):
+            job_service.get_all_jobs([])
 
 
 class TestUpdateStatus:
@@ -173,7 +188,7 @@ class TestUpdateStatus:
 
 
 class TestDelete:
-    @pytest.mark.parametrize("repo_result", [True, False])
+    @pytest.mark.parametrize("repo_result", [0])
     def test_delete_job_returns_repo_result(self, repo_result):
         mock_repo = MagicMock()
         mock_repo.delete_job.return_value = repo_result
@@ -182,10 +197,17 @@ class TestDelete:
         assert service.delete_job_from_db(1) is repo_result
         mock_repo.delete_job.assert_called_once_with(1)
 
+    def test_delete_job_throws_job_deletion_error(self):
+        mock_repo = MagicMock()
+        mock_repo.delete_job.side_effect = DatabaseError("database broke :( ")
+        service = JobService(mock_repo)
+        with pytest.raises(JobDeletionError):
+            service.delete_job_from_db(1)
+
 
 class TestNotifications:
-    def test_notification_fail(self, monkeypatch):
-        monkeypatch.delenv("WEBHOOK")
+    def test_notification_fail(self, monkeypatch, settings):
+        monkeypatch.setattr(settings, "webhook", None)
 
         with pytest.raises(RuntimeError):
             Notifications()

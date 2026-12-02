@@ -23,11 +23,4 @@ def get_auth_service():
 def create_user(
     new_user: User, service: Annotated[AuthServiceAdmin, Depends(get_auth_service)]
 ):
-    res = service._admin_generate_API_key(new_user.username)
-    if res is not None:
-        return {"result": "success", "date_created": res[0], "api_key": res[1]}
-    else:
-        return JSONResponse(
-            content={"message": "Could not generate an API key. Try again later"},
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-        )
+    pass

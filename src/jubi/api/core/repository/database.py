@@ -4,18 +4,19 @@ from psycopg import Connection as PGConnection
 import os
 from pathlib import Path
 
-dotenv_path = Path(__file__).resolve().parents[5] / ".env"
-load_dotenv(dotenv_path=dotenv_path)
+from jubi.api.config import config
+
+settings = config.get_config()
 
 
 class DatabaseController:
     @staticmethod
     def _get_env_path():
-        return dotenv_path
+        return settings.env_dir
 
     @staticmethod
     def get_database() -> PGConnection:
-        return postgres.connect(os.environ["DATABASE"], autocommit=True)
+        return postgres.connect(settings.database, autocommit=True)
 
     @staticmethod
     def init_database(connect: PGConnection):

@@ -30,12 +30,13 @@ class JobService(object):
                 date_applied=date,
                 status=normalized_job_status,
             )
-            self.job_repository.add_job(
+            job_id = self.job_repository.add_job(
                 validated_model.name,
                 validated_model.company,
                 validated_model.date_applied,
                 validated_model.status,
             )
+            return job_id
 
         except pydantic.ValidationError as e:
             raise JobValidationError(f"Job could not be validated {e}")

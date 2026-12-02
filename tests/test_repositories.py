@@ -1,13 +1,11 @@
 from pathlib import Path
-
 import psycopg
 import pytest
-
 from jubi.api.core.repository.database import DatabaseController
 from jubi.api.core.repository.resume_repository import ResumeRepository
-from psycopg import conninfo
-import os
+from jubi.api.core.repository.job_repository import JobRepository
 from fpdf import FPDF
+from datetime import datetime
 
 
 def create_fake_resume(dir):
@@ -38,19 +36,6 @@ def create_fake_resume(dir):
     pdf.output(dir)
 
 
-@pytest.fixture(autouse=True)
-def use_database(monkeypatch):
-    connection_string = os.getenv("TESTDATABASE")
-    assert connection_string is not None, (
-        "There doesn't seem to be a test database in your .env"
-    )
-
-    db_name = conninfo.conninfo_to_dict(connection_string).get("dbname", "")
-    assert isinstance(db_name, str) and "test" in db_name
-    monkeypatch.setenv("DATABASE", connection_string)
-    return connection_string
-
-
 class TestDatabase:
     def test_dotenv(self):
         assert DatabaseController._get_env_path() == Path(
@@ -76,6 +61,80 @@ class TestDatabase:
                 """).fetchone()
 
         assert result is not None and result2 is not None
+
+
+class TestJobRepository:
+    def test_status_history_unknown_id_returns_empty_array(self):
+        db = DatabaseController.get_database()
+        
+        repo = JobRepository(db)
+
+        name, company, date_app, status = (
+            "Software Engineer",
+            "Microsoft",
+            datetime(2026, 12, 1),
+            "applied",
+        )
+
+        repo.add_job(name, company, date_app, status)
+
+        assert repo.get_status_history(67) == []
+
+    def test_status_history_rows_returned_oldest_first(self):
+        db = DatabaseController.get_database()
+        repo = JobRepository(db)
+
+        name, company, date_app, status = (
+            "Software Engineer",
+            "WSF Productions, LLC",
+            datetime(2026, 12, 1),
+            "applied",
+        )
+
+        repo.add_job(name, company, date_app, status)
+        repo.update_job_status(1, "rejected", datetime(2026, 12, 2))
+        status_history = repo.get_status_history(1)
+        print(status_history)
+        _, _, _, _, date_change_1 = status_history[0]
+        _, _, _, _, date_change_2 = status_history[1]
+
+        assert date_change_1 < date_change_2
+
+    def test_status_history_add_job_adds_empty_prev(self):
+        db = DatabaseController.get_database()
+        repo = JobRepository(db)
+
+        name, company, date_app, status = (
+            "Software Engineer - Robotics",
+            "Eggman Empire, Inc.",
+            datetime(2026, 12, 1),
+            "applied",
+        )
+        repo.add_job(name, company, date_app, status)
+        status_history_egg = repo.get_status_history(1)[0]
+        _, egg_company, prev, _, _ = status_history_egg
+
+        assert "Eggman Empire, Inc." == egg_company
+        assert prev == ""
+
+    def test_status_history_update_job_adds_correct_status(self):
+        db = DatabaseController.get_database()
+        repo = JobRepository(db)
+
+        name, company, date_app, status = (
+            "Software Engineer - Robotics",
+            "Eggman Empire, Inc.",
+            datetime(2026, 12, 1),
+            "applied",
+        )
+        repo.add_job(name, company, date_app, status)
+        repo.update_job_status(1, "rejected", datetime(2026, 12, 2))
+        status_history = repo.get_status_history(1)[1]
+        _, egg_company, prev, new_stat, _ = status_history
+
+        assert "Eggman Empire, Inc." == egg_company
+        assert prev == "applied"
+        assert new_stat == "rejected"
 
 
 class TestResumeRepository:

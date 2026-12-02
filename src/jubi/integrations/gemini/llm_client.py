@@ -1,3 +1,4 @@
+from jubi.api.config import config
 from jubi.api.core.models.ResumeAnalysis import ResumeModelResponse
 from dotenv import load_dotenv
 import os
@@ -5,10 +6,12 @@ from google import genai
 from pathlib import Path
 
 
+settings = config.get_config()
+
 class LLM_Client:
     def __init__(self):
-        load_dotenv()
-        self.api_key = os.getenv("GEMINI_API")
+        
+        self.api_key = settings.gemini_api.get_secret_value()
         self.gemini = genai.Client(api_key=self.api_key)
         self.prompt = Path(__file__).parent.resolve() / "prompt.md"
 

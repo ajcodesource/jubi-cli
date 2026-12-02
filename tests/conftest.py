@@ -1,28 +1,31 @@
-import os
-from pathlib import Path
-from dotenv import load_dotenv
 from psycopg import conninfo
 import psycopg
 import pytest
+from jubi.api.config.config import Settings, get_config
 from jubi.api.core.repository.database import DatabaseController
 from google.genai import errors
 
-dotenv_path = Path(__file__).resolve().parents[1] / ".env"
-load_dotenv(dotenv_path=dotenv_path)
+
+@pytest.fixture
+def settings() -> Settings:
+    # get_config() is lru_cached, so this is the same object every module
+    # grabbed at import time. Patching attributes on it patches them everywhere.
+    return get_config()
 
 
 @pytest.fixture(autouse=True)
-def get_database(monkeypatch):
-    connection_string = os.getenv("TESTDATABASE")
-    assert connection_string is not None, "No connection string in env"
+def use_database(monkeypatch, settings):
+    connection_string = settings.testdatabase
     db = conninfo.conninfo_to_dict(connection_string).get("dbname", "")
     assert isinstance(db, str) and "test" in db, (
         "Connection String doesnt seem to be a test database"
     )
-    monkeypatch.setenv("DATABASE", connection_string)
-    connection = psycopg.connect(connection_string)
-    connection.execute("DROP TABLE IF EXISTS users, api_keys, status_history, jobs")
-    DatabaseController.init_database(connection)
+    monkeypatch.setattr(settings, "database", connection_string)
+
+    with psycopg.connect(connection_string) as connection:
+        connection.execute("DROP TABLE IF EXISTS users, api_keys, status_history, jobs")
+        DatabaseController.init_database(connection)
+        assert DatabaseController.get_database().info.dbname == db
     return connection_string
 
 

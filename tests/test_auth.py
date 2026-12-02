@@ -1,33 +1,13 @@
-import os
-from pathlib import Path
 import psycopg
 import pytest
-from jubi.api.core.repository.database import DatabaseController
 from jubi.api.core.repository.auth_repository import AuthRepository
 from jubi.api.core.services.auth_service import AuthServiceAdmin
-from psycopg import conninfo
 from datetime import datetime, timezone
 
 from jubi.exceptions.exceptions import JubiAuthenticationError
 
 
-@pytest.fixture(autouse=True)
-def use_database(monkeypatch):
-    # verify the connection string
-    connection_string = os.getenv("TESTDATABASE")
-    assert connection_string is not None, "No Test Database Set in ENV"
-    database_name = conninfo.conninfo_to_dict(connection_string).get("dbname", "")
-    assert isinstance(database_name, str) and "test" in database_name, (
-        "this isnt a test database to me"
-    )
-
-    monkeypatch.setenv("DATABASE", connection_string)
-    connection = psycopg.connect(connection_string)
-    connection.execute("""DROP TABLE IF EXISTS api_keys, users, status_history, jobs""")
-    DatabaseController.init_database(connection)
-    return connection_string
-
-
+# use_database comes from conftest.py
 class Test_Auth_Service:
     def test_add_user(self, use_database):
         with psycopg.connect(use_database) as conn:
