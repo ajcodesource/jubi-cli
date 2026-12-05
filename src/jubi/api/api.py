@@ -1,4 +1,5 @@
 from fastapi import FastAPI, status
+from pydantic import ValidationError
 from jubi.api.routes.jobs_route import router as jobs_router
 from jubi.api.routes.resume_route import router as resume_router
 from dotenv import load_dotenv
@@ -6,12 +7,18 @@ from pathlib import Path
 import os
 from contextlib import asynccontextmanager
 from jubi.api.core.repository.database import DatabaseController
+from jubi.api.config import config
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    connection = DatabaseController.get_database()
+    try:
+        settings = config.get_config()
+    except ValidationError as e:
+        raise SystemExit("Configuration Values Missing") from e
+    connection = DatabaseController.get_database(settings.database)
     DatabaseController.init_database(connection)
+
     yield
 
 

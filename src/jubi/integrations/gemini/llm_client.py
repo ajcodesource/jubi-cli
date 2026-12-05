@@ -1,3 +1,5 @@
+from pydantic import SecretStr
+
 from jubi.api.config import config
 from jubi.api.core.models.ResumeAnalysis import ResumeModelResponse
 from dotenv import load_dotenv
@@ -6,12 +8,10 @@ from google import genai
 from pathlib import Path
 
 
-settings = config.get_config()
-
 class LLM_Client:
-    def __init__(self):
-        
-        self.api_key = settings.gemini_api.get_secret_value()
+    def __init__(self, gemini_api: SecretStr):
+
+        self.api_key = gemini_api.get_secret_value()
         self.gemini = genai.Client(api_key=self.api_key)
         self.prompt = Path(__file__).parent.resolve() / "prompt.md"
 

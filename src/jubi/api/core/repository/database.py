@@ -6,17 +6,11 @@ from pathlib import Path
 
 from jubi.api.config import config
 
-settings = config.get_config()
-
 
 class DatabaseController:
     @staticmethod
-    def _get_env_path():
-        return settings.env_dir
-
-    @staticmethod
-    def get_database() -> PGConnection:
-        return postgres.connect(settings.database, autocommit=True)
+    def get_database(connection_string: str) -> PGConnection:
+        return postgres.connect(connection_string, autocommit=True)
 
     @staticmethod
     def init_database(connect: PGConnection):

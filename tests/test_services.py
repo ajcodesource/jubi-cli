@@ -8,11 +8,13 @@ from jubi.api.core.repository import job_repository
 from jubi.api.core.repository.resume_repository import ResumeRepository
 from jubi.api.core.services import resume_service
 from jubi.api.core.services.job_service import JobService
+from jubi.api.core.services.notification_service import NotificationService
 from jubi.exceptions.exceptions import (
     JobDeletionError,
     JobRetrievalError,
     JobUpdateError,
     JobValidationError,
+    NotificationError,
     ResumeUploadError,
 )
 from jubi.integrations.notifications import Notifications
@@ -83,9 +85,8 @@ class TestResumeService_LLM:
 
 
 class TestAddJob:
-    def test_add_bad_job(self):
+    def test_add_bad_job(self, connection):
         with pytest.raises(JobValidationError):
-            connection = DatabaseController.get_database()
             repo = job_repository.JobRepository(connection)
             job_service = JobService(repo)
             job_service.add_job(
@@ -104,10 +105,9 @@ class TestAddJob:
 
 
 class TestListAllJobs:
-    def test_list_jobs(self):
+    def test_list_jobs(self, connection):
         # call job_service.get_all_jobs and get the rows returned
         # There should only be one job
-        connection = DatabaseController.get_database()
         repo = job_repository.JobRepository(connection)
         job_service = JobService(repo)
         job_service.add_job("Software Engineer", "Meta", date(2026, 11, 11), "applied")
@@ -117,25 +117,22 @@ class TestListAllJobs:
             ["Software Engineer", "Meta", date(2026, 11, 11), "applied"]
         ]
 
-    def test_list_jobs_with_status(self):
+    def test_list_jobs_with_status(self, connection):
         # call job_service.get_all_jobs with bad status
         # check if only one job
-        connection = DatabaseController.get_database()
         repo = job_repository.JobRepository(connection)
         job_service = JobService(repo)
         job_service.add_job("Software Engineer", "Meta", date(2026, 11, 11), "applied")
         rows = job_service.get_all_jobs(["oa"])
         assert len(rows) == 0
 
-    def test_list_jobs_with_bad_status_input(self):
-        connection = DatabaseController.get_database()
+    def test_list_jobs_with_bad_status_input(self, connection):
         repo = job_repository.JobRepository(connection)
         job_service = JobService(repo)
         job_service.add_job("Software Engineer", "Meta", date(2026, 11, 11), "applied")
         assert job_service.get_all_jobs(["online aessment"]) == []
 
-    def test_list_jobs_returns_nothing(self):
-        connection = DatabaseController.get_database()
+    def test_list_jobs_returns_nothing(self, connection):
         repo = job_repository.JobRepository(connection)
         job_service = JobService(repo)
         assert job_service.get_all_jobs(["Cool", "beans"]) == []
@@ -169,17 +166,15 @@ class TestUpdateStatus:
         with pytest.raises(JobUpdateError):
             service.update_status(1, "interview")
 
-    def test_update_status_returns_1_row(self):
+    def test_update_status_returns_1_row(self, connection):
         # arrange
-        connection = DatabaseController.get_database()
         repo = job_repository.JobRepository(connection)
         job_service = JobService(repo)
         job_service.add_job("Software Engineer", "Meta", date(2026, 11, 11), "applied")
         res = job_service.update_status(1, "interview")
         assert res == 1
 
-    def test_update_status_fail_update(self):
-        connection = DatabaseController.get_database()
+    def test_update_status_fail_update(self, connection):
         repo = job_repository.JobRepository(connection)
         job_service = JobService(repo)
         job_service.add_job("Software Engineer", "Meta", date(2026, 11, 11), "applied")
@@ -206,25 +201,21 @@ class TestDelete:
 
 
 class TestNotifications:
-    def test_notification_fail(self, monkeypatch, settings):
-        monkeypatch.setattr(settings, "webhook", None)
-
-        with pytest.raises(RuntimeError):
-            Notifications()
-
-    def test_notification_fail_add(self, monkeypatch):
+    def test_notification_fail_add(self, monkeypatch, webhook):
         def mock_request_post(*args, **kwargs):
             raise r.exceptions.HTTPError("Discord isn't available right now.")
 
         monkeypatch.setattr(r, "post", mock_request_post)
 
-        with pytest.raises(r.exceptions.RequestException):
-            notifier = Notifications()
-            notifier.add_notif("Test", "Company")
+        with pytest.raises(NotificationError):
+            notif_handler = Notifications(webhook)
+            notifier = NotificationService(notif_handler)
+
+            notifier.send_add_notification("Test", "Company")
 
 
 class TestResumeService:
-    def test_add_resume(self, tmp_path):
+    def test_add_resume(self, tmp_path, api_key):
         dir = Path(tmp_path / "Fake_Desktop")
         dir.mkdir(parents=True, exist_ok=True)
         directory = str(dir / "fake_resume.pdf")
@@ -234,7 +225,7 @@ class TestResumeService:
         resume = dir / "fake_resume.pdf"
 
         repo = ResumeRepository(tmp_path / "resumes")
-        client = LLM_Client()
+        client = LLM_Client(api_key)
         service = resume_service.ResumeService(repo, client)
         try:
             service.upload_resume(resume)
@@ -247,7 +238,7 @@ class TestResumeService:
         assert "fake_resume.pdf" in str(resume_list[0])
         assert Path(tmp_path / "resumes" / "fake_resume.pdf") == resume_list[0]
 
-    def test_add_resume_does_not_exist(self, tmp_path):
+    def test_add_resume_does_not_exist(self, tmp_path, api_key):
         # add the resume
 
         with pytest.raises(ResumeUploadError):
@@ -255,6 +246,6 @@ class TestResumeService:
             dir.mkdir(parents=True, exist_ok=True)
             resume = dir / "fake_resume.pdf"
             repo = ResumeRepository(tmp_path / "resumes")
-            client = LLM_Client()
+            client = LLM_Client(api_key)
             service = resume_service.ResumeService(repo, client)
             service.upload_resume(resume)

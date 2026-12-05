@@ -1,9 +1,10 @@
+from functools import _lru_cache_wrapper
 from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import JSONResponse
 from jubi.api.core.repository.database import DatabaseController
 from jubi.api.core.repository.job_repository import JobRepository
-from jubi.api.core.services import notification_service
+from jubi.api.core.services.notification_service import NotificationService
 from jubi.api.core.services.job_service import JobService
 from jubi.api.core.models.Job import Job
 from psycopg import Error
@@ -15,6 +16,8 @@ from jubi.exceptions.exceptions import (
     JobValidationError,
     NotificationError,
 )
+from jubi.api.config.config import Settings, get_config
+from jubi.integrations.notifications import Notifications
 
 router = APIRouter(
     prefix="/jobs",
@@ -22,8 +25,14 @@ router = APIRouter(
 )
 
 
-def get_job_service():
-    with DatabaseController.get_database() as connection:
+def get_notification_service(settings: Annotated[Settings, Depends(get_config)]):
+    notification_handler = Notifications(settings.webhook)
+    notification_service = NotificationService(notification_handler)
+    return notification_service
+
+
+def get_job_service(settings: Annotated[Settings, Depends(get_config)]):
+    with DatabaseController.get_database(settings.database) as connection:
         job_repository = JobRepository(connection)
         service = JobService(job_repository)
         yield service
@@ -87,7 +96,11 @@ def status_history(
 
 
 @router.post("/", status_code=status.HTTP_201_CREATED)
-def add_job(job: Job, service: Annotated[JobService, Depends(get_job_service)]):
+def add_job(
+    job: Job,
+    service: Annotated[JobService, Depends(get_job_service)],
+    notification: Annotated[NotificationService, Depends(get_notification_service)],
+):
     notified = True
     try:
         service.add_job(job.name, job.company, job.date_applied, job.status)
@@ -114,7 +127,7 @@ def add_job(job: Job, service: Annotated[JobService, Depends(get_job_service)]):
         )
 
     try:
-        notification_service.send_add_notification(job.name, job.company)
+        notification.send_add_notification(job.name, job.company)
 
     except NotificationError as e:
         notified = False

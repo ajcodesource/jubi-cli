@@ -37,11 +37,6 @@ def create_fake_resume(dir):
 
 
 class TestDatabase:
-    def test_dotenv(self):
-        assert DatabaseController._get_env_path() == Path(
-            "/Users/akliamrous/Documents/Software Projects/Jubi/.env"
-        )
-
     def test_database_creation(self, use_database):
         db_connection = psycopg.connect(use_database)
         DatabaseController.admin_create_tables(db_connection)
@@ -64,10 +59,8 @@ class TestDatabase:
 
 
 class TestJobRepository:
-    def test_status_history_unknown_id_returns_empty_array(self):
-        db = DatabaseController.get_database()
-        
-        repo = JobRepository(db)
+    def test_status_history_unknown_id_returns_empty_array(self, connection):
+        repo = JobRepository(connection)
 
         name, company, date_app, status = (
             "Software Engineer",
@@ -80,9 +73,8 @@ class TestJobRepository:
 
         assert repo.get_status_history(67) == []
 
-    def test_status_history_rows_returned_oldest_first(self):
-        db = DatabaseController.get_database()
-        repo = JobRepository(db)
+    def test_status_history_rows_returned_oldest_first(self, connection):
+        repo = JobRepository(connection)
 
         name, company, date_app, status = (
             "Software Engineer",
@@ -100,9 +92,8 @@ class TestJobRepository:
 
         assert date_change_1 < date_change_2
 
-    def test_status_history_add_job_adds_empty_prev(self):
-        db = DatabaseController.get_database()
-        repo = JobRepository(db)
+    def test_status_history_add_job_adds_empty_prev(self, connection):
+        repo = JobRepository(connection)
 
         name, company, date_app, status = (
             "Software Engineer - Robotics",
@@ -117,9 +108,8 @@ class TestJobRepository:
         assert "Eggman Empire, Inc." == egg_company
         assert prev == ""
 
-    def test_status_history_update_job_adds_correct_status(self):
-        db = DatabaseController.get_database()
-        repo = JobRepository(db)
+    def test_status_history_update_job_adds_correct_status(self, connection):
+        repo = JobRepository(connection)
 
         name, company, date_app, status = (
             "Software Engineer - Robotics",

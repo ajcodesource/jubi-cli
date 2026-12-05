@@ -50,7 +50,7 @@ The worker, the tests and the deployed server all need config, database connecti
 - [ ] **Config in one place**
     - [x] One `Settings` class (pydantic-settings) that holds the database URL, test database URL, Gemini key and Discord webhook. You choose the names.
     - [x] Delete the three `load_dotenv` calls in `database.py`, `notifications.py` and `llm_client.py`. Everything reads from `Settings` instead.
-    - [ ] A missing variable fails when the server starts, not in the middle of a request. Today a missing `WEBHOOK` is an unhandled 500 in `/resume/analyze`.
+    - [x] A missing variable fails when the server starts, not in the middle of a request. Today a missing `WEBHOOK` is an unhandled 500 in `/resume/analyze`.
 - [ ] **Connection pool**
     - [ ] Open a `psycopg_pool.ConnectionPool` in the FastAPI `lifespan` and close it on shutdown.
     - [ ] `get_job_service`, and later the other dependencies, borrow a connection from the pool instead of opening a new one.

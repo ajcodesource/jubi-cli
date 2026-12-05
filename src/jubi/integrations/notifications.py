@@ -7,14 +7,9 @@ from jubi.api.core.models.ResumeAnalysis import ResumeModelResponse
 from jubi.api.config import config
 
 
-settings = config.get_config()
-
 class Notifications:
-    def __init__(self):
-        config = settings.webhook
-        if config is None:
-            raise RuntimeError(f"WEBHOOK is missing.")
-        self.webhook: str = config
+    def __init__(self, webhook):
+        self.webhook: str = webhook
 
     def update_notif(self, job_name, company):
         payload = {
