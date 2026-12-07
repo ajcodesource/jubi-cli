@@ -8,6 +8,7 @@ import os
 from contextlib import asynccontextmanager
 from jubi.api.core.repository.database import DatabaseController
 from jubi.api.config import config
+from psycopg_pool import ConnectionPool
 
 
 @asynccontextmanager
@@ -18,8 +19,9 @@ async def lifespan(app: FastAPI):
         raise SystemExit("Configuration Values Missing") from e
     connection = DatabaseController.get_database(settings.database)
     DatabaseController.init_database(connection)
-
+    app.state.conn_pool = ConnectionPool(settings.database)
     yield
+    app.state.conn_pool.close()
 
 
 app = FastAPI(lifespan=lifespan)

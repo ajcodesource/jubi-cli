@@ -1,7 +1,8 @@
 from functools import _lru_cache_wrapper
 from typing import Annotated
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import JSONResponse
+from psycopg_pool import ConnectionPool
 from jubi.api.core.repository.database import DatabaseController
 from jubi.api.core.repository.job_repository import JobRepository
 from jubi.api.core.services.notification_service import NotificationService
@@ -25,14 +26,18 @@ router = APIRouter(
 )
 
 
+def get_pool_connection(request: Request):
+    return request.app.state.conn_pool
+
+
 def get_notification_service(settings: Annotated[Settings, Depends(get_config)]):
     notification_handler = Notifications(settings.webhook)
     notification_service = NotificationService(notification_handler)
     return notification_service
 
 
-def get_job_service(settings: Annotated[Settings, Depends(get_config)]):
-    with DatabaseController.get_database(settings.database) as connection:
+def get_job_service(conn_pool: Annotated[ConnectionPool, Depends(get_pool_connection)]):
+    with conn_pool.connection() as connection:
         job_repository = JobRepository(connection)
         service = JobService(job_repository)
         yield service

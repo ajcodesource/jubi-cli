@@ -25,7 +25,7 @@ Each phase also has:
 
 - [x] Repository, service, API (`GET /jobs/history`) and CLI (`jubi history`)
 - [x] Fix transactions closing too early after the DI refactor
-- [ ] Repository tests in `tests/test_repositories.py`
+- [x] Repository tests in `tests/test_repositories.py`
     - [x] Rows come back oldest first
     - [x] An unknown `job_id` returns `[]`
     - [x] `add_job` writes the first history row with `prev_status = ''`
@@ -47,14 +47,14 @@ Each phase also has:
 
 The worker, the tests and the deployed server all need config, database connections and the schema to work the same way. Fix them once, here.
 
-- [ ] **Config in one place**
+- [x] **Config in one place**
     - [x] One `Settings` class (pydantic-settings) that holds the database URL, test database URL, Gemini key and Discord webhook. You choose the names.
     - [x] Delete the three `load_dotenv` calls in `database.py`, `notifications.py` and `llm_client.py`. Everything reads from `Settings` instead.
     - [x] A missing variable fails when the server starts, not in the middle of a request. Today a missing `WEBHOOK` is an unhandled 500 in `/resume/analyze`.
-- [ ] **Connection pool**
-    - [ ] Open a `psycopg_pool.ConnectionPool` in the FastAPI `lifespan` and close it on shutdown.
-    - [ ] `get_job_service`, and later the other dependencies, borrow a connection from the pool instead of opening a new one.
-    - [ ] Keep `autocommit=True` and the `with conn.transaction()` in each repository method, so behaviour doesn't change.
+- [x] **Connection pool**
+    - [x] Open a `psycopg_pool.ConnectionPool` in the FastAPI `lifespan` and close it on shutdown.
+    - [x] `get_job_service`, and later the other dependencies, borrow a connection from the pool instead of opening a new one.
+    - [x] Keep `autocommit=True` and the `with conn.transaction()` in each repository method, so behaviour doesn't change.
 - [ ] **Schema in one place, with migrations**
     - [ ] Move the `CREATE TABLE` SQL into numbered files: `migrations/001_initial.sql`, and so on.
     - [ ] Write a small runner that applies the files not yet recorded in a `schema_migrations` table, each file in its own transaction.
@@ -88,7 +88,7 @@ Today `jubi upload` sends a file *path*, and the server copies the file from its
 - [x] CLI `analyze` checks `notification_sent` before it prints success
 - [ ] **Decide where resumes live.** Recommendation: a `resumes` table in Postgres with a `BYTEA` column.
     - Why: the API and the worker (Phase 6) will run in separate containers that don't share a disk. A resume is under 1 MB. Postgres is already backed up. You also get real `resume_id`s; today `resume_id` is ignored and the first file on disk wins.
-    - The alternative is Azure Blob Storage. It's the usual choice for large files, but it adds a service, an SDK and another set of credentials.
+    - The alternative is AWS S3. It's the usual choice for large files, but it adds a service, an SDK and another set of credentials.
     - Write the choice and your reasons in `DESIGN.md`.
 - [ ] A migration for the `resumes` table. Decide whether to store the extracted text at upload time, at analysis time, or both.
 - [ ] Rewrite `ResumeRepository` on top of Postgres, with the connection passed in (the same style as `JobRepository`). Update its tests.
