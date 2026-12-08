@@ -1,4 +1,3 @@
-from jubi.api.core.repository.database import DatabaseController
 from datetime import datetime
 from psycopg import Connection
 

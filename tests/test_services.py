@@ -3,7 +3,6 @@ from unittest.mock import MagicMock
 from pathlib import Path
 import psycopg
 import pytest
-from jubi.api.core.repository.database import DatabaseController
 from jubi.api.core.repository import job_repository
 from jubi.api.core.repository.resume_repository import ResumeRepository
 from jubi.api.core.services import resume_service

@@ -56,9 +56,9 @@ The worker, the tests and the deployed server all need config, database connecti
     - [x] `get_job_service`, and later the other dependencies, borrow a connection from the pool instead of opening a new one.
     - [x] Keep `autocommit=True` and the `with conn.transaction()` in each repository method, so behaviour doesn't change.
 - [ ] **Schema in one place, with migrations**
-    - [ ] Move the `CREATE TABLE` SQL into numbered files: `migrations/001_initial.sql`, and so on.
-    - [ ] Write a small runner that applies the files not yet recorded in a `schema_migrations` table, each file in its own transaction.
-    - [ ] Run it when the API starts, and also from a command you can run by hand on the server.
+    - [x] Move the `CREATE TABLE` SQL into numbered files: `migrations/001_initial.sql`, and so on.
+    - [x] Write a small runner that applies the files not yet recorded in a `schema_migrations` table, each file in its own transaction.
+    - [x] Run it when the API starts, and also from a command you can run by hand on the server.
     - [ ] Delete `init_database` and `admin_create_tables` (today the schema is written out twice).
     - [ ] Tests build the test database with the same runner.
 - [ ] **One test database fixture:** keep it in `tests/conftest.py` and delete the copies in `test_auth.py` and `test_repositories.py`.

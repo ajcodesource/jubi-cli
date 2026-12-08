@@ -3,7 +3,6 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 from psycopg_pool import ConnectionPool
-from jubi.api.core.repository.database import DatabaseController
 from jubi.api.core.repository.job_repository import JobRepository
 from jubi.api.core.services.notification_service import NotificationService
 from jubi.api.core.services.job_service import JobService

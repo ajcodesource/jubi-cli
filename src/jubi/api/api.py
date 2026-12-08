@@ -1,12 +1,12 @@
 from fastapi import FastAPI, status
 from pydantic import ValidationError
+from jubi.api.core.repository.migrations.runner import MigrationsRunner
 from jubi.api.routes.jobs_route import router as jobs_router
 from jubi.api.routes.resume_route import router as resume_router
 from dotenv import load_dotenv
 from pathlib import Path
-import os
+import psycopg as postgres
 from contextlib import asynccontextmanager
-from jubi.api.core.repository.database import DatabaseController
 from jubi.api.config import config
 from psycopg_pool import ConnectionPool
 
@@ -17,8 +17,13 @@ async def lifespan(app: FastAPI):
         settings = config.get_config()
     except ValidationError as e:
         raise SystemExit("Configuration Values Missing") from e
-    connection = DatabaseController.get_database(settings.database)
-    DatabaseController.init_database(connection)
+
+    # get database connection, initialize migration runner and execute
+    connection = postgres.connect(settings.database, autocommit=True)
+
+    migration_runner = MigrationsRunner(connection)
+    migration_runner.execute()
+
     app.state.conn_pool = ConnectionPool(settings.database)
     yield
     app.state.conn_pool.close()

@@ -31,6 +31,8 @@ SCHEMA_MIGRATION_EXISTS = """
         );
 
         """
+
+
 class MigrationsRunner(object):
     def __init__(self, connection: Connection, sql_dir: Path | None = None):
         self.db_conn = connection
@@ -45,6 +47,7 @@ class MigrationsRunner(object):
             cursor.execute("SELECT schema_version FROM schema_migration")
             results = cursor.fetchall()
             version_set = set([file[0] for file in results])
+            # print(version_set)
             return version_set
 
     def _schema_exists(self) -> bool:
@@ -52,7 +55,6 @@ class MigrationsRunner(object):
             res = cursor.execute(SCHEMA_MIGRATION_EXISTS).fetchone()
             assert res is not None, "Something Went Wrong While Retrieving the Schema"
             return res[0]
-
 
     def _run_SQL(self):
         sql_files = sorted(self.sql.glob("*.sql"))
@@ -63,13 +65,12 @@ class MigrationsRunner(object):
 
         applied = self._get_applied_versions()
         for file in sql_files:
-            if(file not in applied):
+            if file.name not in applied:
                 with self.db_conn.transaction(), self.db_conn.cursor() as cursor:
                     cursor.execute(file.read_bytes())
                     cursor.execute(SCHEMA_MIGRATION_APPLIED, (file.name,))
 
     def execute(self):
-        if(not self._schema_exists()):
+        if not self._schema_exists():
             self._create_migration_schema()
         self._run_SQL()
-

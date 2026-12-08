@@ -1,7 +1,6 @@
 from pathlib import Path
 import psycopg
 import pytest
-from jubi.api.core.repository.database import DatabaseController
 from jubi.api.core.repository.resume_repository import ResumeRepository
 from jubi.api.core.repository.job_repository import JobRepository
 from fpdf import FPDF
@@ -37,25 +36,63 @@ def create_fake_resume(dir):
 
 
 class TestDatabase:
-    def test_database_creation(self, use_database):
+    def test_migration_runner(self, use_database):
         db_connection = psycopg.connect(use_database)
-        DatabaseController.admin_create_tables(db_connection)
-
-        result = db_connection.execute("""
-            SELECT table_name
+        result_jobs = db_connection.execute("""
+        SELECT EXISTS(
+            SELECT 1
             FROM information_schema.tables
             WHERE table_schema = 'public'
             AND table_name = 'jobs'
+        );
         """).fetchone()
 
-        result2 = db_connection.execute("""
-                    SELECT table_name
+        result_users = db_connection.execute("""
+                SELECT EXISTS(
+                    SELECT 1
                     FROM information_schema.tables
                     WHERE table_schema = 'public'
-                    AND table_name = 'status_history'
+                    AND table_name = 'users'
+                );
                 """).fetchone()
+        result_api_keys = db_connection.execute("""
+                SELECT EXISTS(
+                    SELECT 1
+                    FROM information_schema.tables
+                    WHERE table_schema = 'public'
+                    AND table_name = 'api_keys'
+                );
+                """).fetchone()
+        result_history = db_connection.execute("""
+                        SELECT EXISTS(
+                            SELECT 1
+                            FROM information_schema.tables
+                            WHERE table_schema = 'public'
+                            AND table_name = 'status_history'
+                        );
+                        """).fetchone()
+        result_migration = db_connection.execute("""
+                    SELECT EXISTS(
+                        SELECT 1
+                        FROM information_schema.tables
+                        WHERE table_schema = 'public'
+                        AND table_name = 'schema_migration'
+                        AND table_type = 'BASE TABLE'
+                            );
+                                """).fetchone()
 
-        assert result is not None and result2 is not None
+        assert result_users is not None
+        assert result_api_keys is not None
+        assert result_history is not None
+        assert result_migration is not None
+        assert result_jobs is not None
+        assert [
+            result_users[0],
+            result_api_keys[0],
+            result_jobs[0],
+            result_history[0],
+            result_migration[0],
+        ] == ([True] * 5)
 
 
 class TestJobRepository:

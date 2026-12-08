@@ -2,9 +2,11 @@ from psycopg import conninfo
 import psycopg
 from pydantic import SecretStr
 import pytest
+import psycopg as postgres
 from jubi.api.config.config import Settings, get_config
-from jubi.api.core.repository.database import DatabaseController
 from google.genai import errors
+
+from jubi.api.core.repository.migrations.runner import MigrationsRunner
 
 
 @pytest.fixture
@@ -22,15 +24,18 @@ def use_database(settings):
     )
 
     with psycopg.connect(connection_string) as connection:
-        connection.execute("DROP TABLE IF EXISTS users, api_keys, status_history, jobs")
-        DatabaseController.init_database(connection)
+        connection.execute(
+            "DROP TABLE IF EXISTS schema_migration, users, api_keys, status_history, jobs"
+        )
+        migration_runner = MigrationsRunner(connection)
+        migration_runner.execute()
     return connection_string
 
 
 @pytest.fixture
 def connection(use_database):
     """A connection to the test database, opened the same way the app opens one."""
-    with DatabaseController.get_database(use_database) as conn:
+    with postgres.connect(use_database, autocommit=True) as conn:
         yield conn
 
 
