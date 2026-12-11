@@ -1,7 +1,7 @@
 import psycopg
 import pytest
 from jubi.api.core.repository.auth_repository import AuthRepository
-from jubi.api.core.services.auth_service import AuthServiceAdmin
+from jubi.api.core.services.auth_service import AuthService
 from datetime import datetime, timezone
 
 from jubi.exceptions.exceptions import JubiAuthenticationError
@@ -15,7 +15,7 @@ class Test_Auth_Service:
             password = "themostsecurepassword123"
             before = datetime.now(timezone.utc)
             repo = AuthRepository(conn)
-            service = AuthServiceAdmin(repo)
+            service = AuthService(repo)
             ret = service.add_user(username, password)
             after = datetime.now(timezone.utc)
 
@@ -28,7 +28,7 @@ class Test_Auth_Service:
             username = "akliamrous"
             password = "themostsecurepassword123"
             repo = AuthRepository(conn)
-            service = AuthServiceAdmin(repo)
+            service = AuthService(repo)
             ret = service.add_user(username, password)
             assert ret is not None
             api_key = ret[1]
@@ -40,7 +40,7 @@ class Test_Auth_Service:
             username = "akliamrous"
             password = "themostsecurepassword123"
             repo = AuthRepository(conn)
-            service = AuthServiceAdmin(repo)
+            service = AuthService(repo)
             ret = service.add_user(username, password)
             assert ret is not None
             api_key = ret[1]
@@ -53,7 +53,7 @@ class Test_Auth_Service:
             username = "akliamrous"
             password = "themostsecurepassword123"
             repo = AuthRepository(conn)
-            service = AuthServiceAdmin(repo)
+            service = AuthService(repo)
             ret = service.add_user(username, password)
             assert ret is not None
 
@@ -67,7 +67,7 @@ class Test_Auth_Service:
             username = "akliamrous"
             password = "themostsecurepassword123"
             repo = AuthRepository(conn)
-            service = AuthServiceAdmin(repo)
+            service = AuthService(repo)
             ret = service.add_user(username, password)
             assert ret is not None
             api_key = ret[1]

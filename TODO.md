@@ -55,13 +55,13 @@ The worker, the tests and the deployed server all need config, database connecti
     - [x] Open a `psycopg_pool.ConnectionPool` in the FastAPI `lifespan` and close it on shutdown.
     - [x] `get_job_service`, and later the other dependencies, borrow a connection from the pool instead of opening a new one.
     - [x] Keep `autocommit=True` and the `with conn.transaction()` in each repository method, so behaviour doesn't change.
-- [ ] **Schema in one place, with migrations**
+- [x] **Schema in one place, with migrations**
     - [x] Move the `CREATE TABLE` SQL into numbered files: `migrations/001_initial.sql`, and so on.
     - [x] Write a small runner that applies the files not yet recorded in a `schema_migrations` table, each file in its own transaction.
     - [x] Run it when the API starts, and also from a command you can run by hand on the server.
-    - [ ] Delete `init_database` and `admin_create_tables` (today the schema is written out twice).
-    - [ ] Tests build the test database with the same runner.
-- [ ] **One test database fixture:** keep it in `tests/conftest.py` and delete the copies in `test_auth.py` and `test_repositories.py`.
+    - [x] Delete `init_database` and `admin_create_tables` (today the schema is written out twice).
+    - [x] Tests build the test database with the same runner.
+- [x] **One test database fixture:** keep it in `tests/conftest.py` and delete the copies in `test_auth.py` and `test_repositories.py`.
 
 **Read first**
 - [pydantic-settings](https://pydantic.dev/docs/validation/latest/concepts/pydantic_settings/) and [FastAPI: Settings and environment variables](https://fastapi.tiangolo.com/advanced/settings/)
@@ -86,13 +86,13 @@ Today `jubi upload` sends a file *path*, and the server copies the file from its
 
 - [x] `analyze` returns 404 when no resume has been uploaded
 - [x] CLI `analyze` checks `notification_sent` before it prints success
-- [ ] **Decide where resumes live.** Recommendation: a `resumes` table in Postgres with a `BYTEA` column.
+- [x] **Decide where resumes live.** Recommendation: a `resumes` table in Postgres with a `BYTEA` column.
     - Why: the API and the worker (Phase 6) will run in separate containers that don't share a disk. A resume is under 1 MB. Postgres is already backed up. You also get real `resume_id`s; today `resume_id` is ignored and the first file on disk wins.
     - The alternative is AWS S3. It's the usual choice for large files, but it adds a service, an SDK and another set of credentials.
     - Write the choice and your reasons in `DESIGN.md`.
-- [ ] A migration for the `resumes` table. Decide whether to store the extracted text at upload time, at analysis time, or both.
-- [ ] Rewrite `ResumeRepository` on top of Postgres, with the connection passed in (the same style as `JobRepository`). Update its tests.
-- [ ] The resume routes get their service through `Depends`, like the jobs routes do. Stop building it inside each handler.
+- [x] A migration for the `resumes` table. Decide whether to store the extracted text at upload time, at analysis time, or both.
+- [x] Rewrite `ResumeRepository` on top of Postgres, with the connection passed in (the same style as `JobRepository`). Update its tests.
+- [x] The resume routes get their service through `Depends`, like the jobs routes do. Stop building it inside each handler.
 - [ ] `POST /resume` takes an `UploadFile`
     - [ ] Reject anything that isn't a PDF: check that the file starts with `%PDF-`, and don't trust the filename or the content type
     - [ ] Reject files over a size limit you choose (2 MB, say) with a 413
@@ -101,7 +101,7 @@ Today `jubi upload` sends a file *path*, and the server copies the file from its
 - [ ] CLI `upload` sends the file's bytes as multipart form data through `controller.py`
 - [ ] CLI `analyze` reads the job description file itself, and `controller.py` stops importing `ResumeService` (the CLI must not import server code)
 - [ ] CLI `resumes` shows ids, and `analyze` takes `--resume-id` (the default is the newest resume)
-- [ ] Delete the `platformdirs` storage code and the leftover `# TODO` in `resume_repository.py`
+- [x] Delete the `platformdirs` storage code and the leftover `# TODO` in `resume_repository.py`
 
 **Read first**
 - [FastAPI: Request files](https://fastapi.tiangolo.com/tutorial/request-files/)

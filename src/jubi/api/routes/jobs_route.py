@@ -2,12 +2,11 @@ from functools import _lru_cache_wrapper
 from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import JSONResponse
-from psycopg_pool import ConnectionPool
 from jubi.api.core.repository.job_repository import JobRepository
 from jubi.api.core.services.notification_service import NotificationService
 from jubi.api.core.services.job_service import JobService
 from jubi.api.core.models.Job import Job
-from psycopg import Error
+from jubi.api.dependencies import get_job_service, get_notification_service
 from jubi.exceptions.exceptions import (
     JobDeletionError,
     JobRetrievalError,
@@ -16,30 +15,11 @@ from jubi.exceptions.exceptions import (
     JobValidationError,
     NotificationError,
 )
-from jubi.api.config.config import Settings, get_config
-from jubi.integrations.notifications import Notifications
 
 router = APIRouter(
     prefix="/jobs",
     tags=["jobs"],
 )
-
-
-def get_pool_connection(request: Request):
-    return request.app.state.conn_pool
-
-
-def get_notification_service(settings: Annotated[Settings, Depends(get_config)]):
-    notification_handler = Notifications(settings.webhook)
-    notification_service = NotificationService(notification_handler)
-    return notification_service
-
-
-def get_job_service(conn_pool: Annotated[ConnectionPool, Depends(get_pool_connection)]):
-    with conn_pool.connection() as connection:
-        job_repository = JobRepository(connection)
-        service = JobService(job_repository)
-        yield service
 
 
 @router.get("/")

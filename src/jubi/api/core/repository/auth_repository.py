@@ -136,7 +136,7 @@ class AuthRepository:
         with self.connection.transaction(), self.connection.cursor() as cursor:
             cursor.execute(
                 """
-                SELECT username, password
+                SELECT user_id, username, password
                 FROM users
                 INNER JOIN api_keys ON api_keys.user_id = users.user_id
                 WHERE api_key = %s
@@ -150,4 +150,4 @@ class AuthRepository:
             if not users:
                 return None
             else:
-                return (users[0], users[1])
+                return (users[0], users[1], users[2])

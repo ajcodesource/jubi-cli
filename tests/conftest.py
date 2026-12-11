@@ -25,11 +25,32 @@ def use_database(settings):
 
     with psycopg.connect(connection_string) as connection:
         connection.execute(
-            "DROP TABLE IF EXISTS schema_migration, users, api_keys, status_history, jobs"
+            "DROP TABLE IF EXISTS schema_migration, resumes, users, api_keys, status_history, jobs"
         )
         migration_runner = MigrationsRunner(connection)
         migration_runner.execute()
     return connection_string
+
+
+@pytest.fixture
+def user_id(connection) -> int:
+    """Insert a user so rows that reference users(user_id) can be added."""
+    row = connection.execute(
+        "INSERT INTO users (username, password) VALUES (%s, %s) RETURNING user_id",
+        ("test_user", "hashed_password"),
+    ).fetchone()
+    assert row is not None
+    return row[0]
+
+
+@pytest.fixture
+def other_user_id(connection) -> int:
+    row = connection.execute(
+        "INSERT INTO users (username, password) VALUES (%s, %s) RETURNING user_id",
+        ("other_user", "hashed_password"),
+    ).fetchone()
+    assert row is not None
+    return row[0]
 
 
 @pytest.fixture

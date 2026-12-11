@@ -47,7 +47,6 @@ class MigrationsRunner(object):
             cursor.execute("SELECT schema_version FROM schema_migration")
             results = cursor.fetchall()
             version_set = set([file[0] for file in results])
-            # print(version_set)
             return version_set
 
     def _schema_exists(self) -> bool:

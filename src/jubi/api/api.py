@@ -1,14 +1,17 @@
-from fastapi import FastAPI, status
+from fastapi import FastAPI, status, Security
+from fastapi.security import APIKeyHeader
 from pydantic import ValidationError
 from jubi.api.core.repository.migrations.runner import MigrationsRunner
 from jubi.api.routes.jobs_route import router as jobs_router
 from jubi.api.routes.resume_route import router as resume_router
-from dotenv import load_dotenv
-from pathlib import Path
 import psycopg as postgres
 from contextlib import asynccontextmanager
 from jubi.api.config import config
 from psycopg_pool import ConnectionPool
+
+
+API_KEY_NAME = "X-API-Key"
+api_key_header = APIKeyHeader(name=API_KEY_NAME, auto_error=False)
 
 
 @asynccontextmanager

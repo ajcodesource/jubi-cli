@@ -1,8 +1,8 @@
+import io
 from pathlib import Path
 from jubi.api.core.repository.resume_repository import ResumeRepository
 from jubi.exceptions.exceptions import (
     JobDescriptionError,
-    NotificationError,
     ResumeAccessError,
     ResumeUploadError,
 )
@@ -10,6 +10,8 @@ from requests.exceptions import RequestException
 from pypdf import PdfReader
 from jubi.integrations.gemini.llm_client import LLM_Client
 from jubi.integrations.notifications import Notifications
+from psycopg import Error as PostgresError
+from jubi.api.core.models.Resume import Resume
 
 
 class ResumeService(object):
@@ -18,39 +20,60 @@ class ResumeService(object):
         self.llm = llm_client
 
     def upload_resume(
-        self,
-        resume: Path,
+        self, user_id: int, file_name: str, file_content: bytes, file_text: str
     ):
 
         try:
-            self.repo.add_resume(resume)
-        except OSError as e:
+            self.repo.add_resume(user_id, file_name, file_content, file_text)
+        except PostgresError as e:
             raise ResumeUploadError(f"Failed to upload {e}")
 
-    def get_resumes(self) -> list[Path]:
+    def get_resumes(self, user_id: int) -> list[Resume]:
         try:
-            return self.repo.get_resumes()
-        except OSError as e:
-            raise ResumeUploadError(f"Failed to get resumes {e}")
-
-    @staticmethod
-    def get_job_description(job_file: Path) -> str:
-        try:
-            return job_file.read_text(encoding="utf-8")
+            rows = self.repo.get_resumes(user_id)
+            res = [
+                Resume(resume_id=resume[0], file_name=resume[1], upload_date=resume[2])
+                for resume in rows
+            ]
+            return res
+        except PostgresError as e:
+            raise ResumeAccessError(f"Failed to get resumes {e}")
         except FileNotFoundError as e:
-            raise JobDescriptionError(f"Job description not found: {job_file}") from e
-        except UnicodeDecodeError as e:
-            raise JobDescriptionError(f"{job_file} isn't a UTF-8 text file") from e
-        except OSError as e:
-            raise JobDescriptionError(f"Couldn't read {job_file}: {e.strerror}") from e
+            raise ResumeAccessError(f"Failed to get resumes {e}")
 
-    def analyze_resume(self, job_desc: str):
-        resumes = self.get_resumes()
-        if not resumes:
-            raise ResumeAccessError("No resume has been uploaded yet")
+    def get_resume_by_id(self, user_id: int, resume_id: int) -> Resume:
+        try:
+            resume = self.repo.get_resume_by_id(user_id, resume_id)
+            res = Resume(
+                resume_id=resume[0], file_name=resume[1], upload_date=resume[2]
+            )
+            return res
+        except PostgresError as e:
+            raise ResumeAccessError(f"Failed to get resumes {e}")
+        except FileNotFoundError as e:
+            raise ResumeAccessError(
+                f"Failed to get resume. Resume #{resume_id} doesn't exist {e}"
+            )
 
-        resume = resumes[0]
-        reader = PdfReader(resume)
+    def delete_resume(self, user_id: int, resume_id: int) -> bool:
+        try:
+            success = self.repo.delete_resume(user_id, resume_id)
+            return success
+        except PostgresError as e:
+            raise ResumeAccessError(f"Failed to delete resume {e}")
+
+    def get_resume_content(self, user_id: int, resume_id: int) -> bytes:
+        try:
+            content = self.repo.get_resume_content(user_id, resume_id)
+            return content
+        except PostgresError as e:
+            raise ResumeAccessError(f"Failed to delete resume {e}")
+        except FileNotFoundError as e:
+            raise ResumeAccessError(f"Failed to get resume {e}")
+
+    def analyze_resume(self, user_id: int, resume_id: int, job_desc: str):
+        resume_content = self.get_resume_content(user_id, resume_id)
+        reader = PdfReader(io.BytesIO(resume_content))
 
         resume_text: str = ""
         for page in reader.pages:

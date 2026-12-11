@@ -12,7 +12,7 @@ from jubi.exceptions.exceptions import (
 )
 
 
-class AuthServiceAdmin:
+class AuthService:
     def __init__(self, repo: AuthRepository):
         self.repository = repo
 
@@ -83,11 +83,11 @@ class AuthServiceAdmin:
             else:
                 return (username, api_key)
 
-    def auth_user_by_API_key(self, api_key):
+    def get_user_by_API_key(self, api_key):
         hashed = hashlib.sha256(api_key.encode()).hexdigest()
         user = self.repository.get_user_by_api_key(hashed)
         if not user:
             raise JubiAuthenticationError("User Does Not Exist or Key was revoked")
         else:
-            username, password = user
-            return (username, password)
+            user_id, _, _ = user
+            return user_id

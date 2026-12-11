@@ -1,4 +1,3 @@
-from pathlib import Path
 import psycopg
 import pytest
 from jubi.api.core.repository.resume_repository import ResumeRepository
@@ -7,7 +6,7 @@ from fpdf import FPDF
 from datetime import datetime
 
 
-def create_fake_resume(dir):
+def create_fake_resume() -> bytes:
     pdf = FPDF()
     pdf.add_page()
     pdf.set_font("Helvetica", size=16)
@@ -30,9 +29,7 @@ def create_fake_resume(dir):
         text="This is a test resume. Perform your analysis as if this were a standard software engineering resume",
     )
 
-    # Save the file
-
-    pdf.output(dir)
+    return bytes(pdf.output())
 
 
 class TestDatabase:
@@ -80,7 +77,16 @@ class TestDatabase:
                         AND table_type = 'BASE TABLE'
                             );
                                 """).fetchone()
+        result_resumes = db_connection.execute("""
+                SELECT EXISTS(
+                    SELECT 1
+                    FROM information_schema.tables
+                    WHERE table_schema = 'public'
+                    AND table_name = 'resumes'
+                );
+                """).fetchone()
 
+        assert result_resumes is not None
         assert result_users is not None
         assert result_api_keys is not None
         assert result_history is not None
@@ -92,7 +98,8 @@ class TestDatabase:
             result_jobs[0],
             result_history[0],
             result_migration[0],
-        ] == ([True] * 5)
+            result_resumes[0],
+        ] == ([True] * 6)
 
 
 class TestJobRepository:
@@ -165,37 +172,105 @@ class TestJobRepository:
 
 
 class TestResumeRepository:
-    def test_add_resume(self, tmp_path):
-        # arrange
-        dir = Path(tmp_path / "fake_desktop")
-        dir.mkdir(parents=True, exist_ok=True)
-        create_fake_resume(str(dir / "fake_resume.pdf"))
+    def test_add_resume_returns_id(self, connection, user_id):
+        repo = ResumeRepository(connection)
 
-        repo = ResumeRepository(tmp_path / "resumes")
+        resume_id = repo.add_resume(
+            user_id, "fake_resume.pdf", create_fake_resume(), "resume text"
+        )
 
-        repo.add_resume(dir / "fake_resume.pdf")
+        assert isinstance(resume_id, int)
 
-        assert Path(repo.resume_path / "fake_resume.pdf").exists()
+    def test_add_resume_unknown_user_raises(self, connection):
+        repo = ResumeRepository(connection)
 
-    def test_add_resume_doesnt_exist(self, tmp_path):
-        # arrange
-        dir = Path(tmp_path / "fake_desktop")
-        dir.mkdir(parents=True, exist_ok=True)
-        create_fake_resume(str(dir / "fake_resume.pdf"))
+        with pytest.raises(psycopg.errors.ForeignKeyViolation):
+            repo.add_resume(67, "fake_resume.pdf", create_fake_resume(), "text")
 
-        repo = ResumeRepository(tmp_path / "resumes")
-        bad_resume = Path(tmp_path / "John_Amrous_Resume.pdf")
+    def test_get_resumes(self, connection, user_id):
+        repo = ResumeRepository(connection)
+        resume_id = repo.add_resume(
+            user_id, "fake_resume.pdf", create_fake_resume(), "resume text"
+        )
 
-        with pytest.raises(OSError):
-            repo.add_resume(bad_resume)
+        rows = repo.get_resumes(user_id)
 
-    def test_get_resumes(self, tmp_path):
-        dir = Path(tmp_path / "fake_desktop")
-        dir.mkdir(parents=True, exist_ok=True)
-        create_fake_resume(str(dir / "fake_resume.pdf"))
+        assert len(rows) == 1
+        row_id, file_name, uploaded_on = rows[0]
+        assert row_id == resume_id
+        assert file_name == "fake_resume.pdf"
+        assert isinstance(uploaded_on, datetime)
 
-        repo = ResumeRepository(tmp_path / "resumes")
+    def test_get_resumes_only_returns_own_resumes(
+        self, connection, user_id, other_user_id
+    ):
+        repo = ResumeRepository(connection)
+        repo.add_resume(user_id, "fake_resume.pdf", create_fake_resume(), "text")
 
-        repo.add_resume(dir / "fake_resume.pdf")
+        assert repo.get_resumes(other_user_id) == []
 
-        assert len(repo.get_resumes()) == 1
+    def test_get_resume_by_id(self, connection, user_id):
+        repo = ResumeRepository(connection)
+        resume_id = repo.add_resume(
+            user_id, "fake_resume.pdf", create_fake_resume(), "text"
+        )
+
+        row_id, file_name, _ = repo.get_resume_by_id(user_id, resume_id)
+
+        assert row_id == resume_id
+        assert file_name == "fake_resume.pdf"
+
+    def test_get_resume_by_id_unknown_id_raises(self, connection, user_id):
+        repo = ResumeRepository(connection)
+
+        with pytest.raises(FileNotFoundError):
+            repo.get_resume_by_id(user_id, 67)
+
+    def test_get_resume_by_id_other_users_resume_raises(
+        self, connection, user_id, other_user_id
+    ):
+        repo = ResumeRepository(connection)
+        resume_id = repo.add_resume(
+            user_id, "fake_resume.pdf", create_fake_resume(), "text"
+        )
+
+        with pytest.raises(FileNotFoundError):
+            repo.get_resume_by_id(other_user_id, resume_id)
+
+    def test_get_resume_content_returns_stored_bytes(self, connection, user_id):
+        repo = ResumeRepository(connection)
+        content = create_fake_resume()
+        resume_id = repo.add_resume(user_id, "fake_resume.pdf", content, "text")
+
+        assert repo.get_resume_content(user_id, resume_id) == content
+
+    def test_get_resume_content_unknown_id_raises(self, connection, user_id):
+        repo = ResumeRepository(connection)
+
+        with pytest.raises(FileNotFoundError):
+            repo.get_resume_content(user_id, 67)
+
+    def test_delete_resume(self, connection, user_id):
+        repo = ResumeRepository(connection)
+        resume_id = repo.add_resume(
+            user_id, "fake_resume.pdf", create_fake_resume(), "text"
+        )
+
+        assert repo.delete_resume(user_id, resume_id) is True
+        assert repo.get_resumes(user_id) == []
+
+    def test_delete_resume_unknown_id_returns_false(self, connection, user_id):
+        repo = ResumeRepository(connection)
+
+        assert repo.delete_resume(user_id, 67) is False
+
+    def test_delete_resume_other_users_resume_returns_false(
+        self, connection, user_id, other_user_id
+    ):
+        repo = ResumeRepository(connection)
+        resume_id = repo.add_resume(
+            user_id, "fake_resume.pdf", create_fake_resume(), "text"
+        )
+
+        assert repo.delete_resume(other_user_id, resume_id) is False
+        assert len(repo.get_resumes(user_id)) == 1

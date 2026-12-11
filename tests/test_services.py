@@ -1,10 +1,9 @@
-from datetime import date
+from datetime import date, datetime, timezone
 from unittest.mock import MagicMock
-from pathlib import Path
 import psycopg
 import pytest
+from jubi.api.core.models.Resume import Resume
 from jubi.api.core.repository import job_repository
-from jubi.api.core.repository.resume_repository import ResumeRepository
 from jubi.api.core.services import resume_service
 from jubi.api.core.services.job_service import JobService
 from jubi.api.core.services.notification_service import NotificationService
@@ -14,17 +13,17 @@ from jubi.exceptions.exceptions import (
     JobUpdateError,
     JobValidationError,
     NotificationError,
+    ResumeAccessError,
     ResumeUploadError,
 )
 from jubi.integrations.notifications import Notifications
 from google.genai import errors
-from jubi.integrations.gemini.llm_client import LLM_Client
 import requests as r
 from fpdf import FPDF
 from psycopg.errors import DatabaseError
 
 
-def create_fake_resume(dir):
+def create_fake_resume() -> bytes:
     pdf = FPDF()
     pdf.add_page()
     pdf.set_font("Helvetica", size=16)
@@ -47,40 +46,23 @@ def create_fake_resume(dir):
         text="This is a test resume. Perform your analysis as if this were a standard software engineering resume",
     )
 
-    # Save the file
-
-    pdf.output(dir)
+    return bytes(pdf.output())
 
 
 class TestResumeService_LLM:
-    def test_resume_llm_client_error(self, fake_llm_client_client_error, tmp_path):
-        dir = Path(tmp_path / "resumes")
-        dir.mkdir(parents=True, exist_ok=True)
-        directory = str(dir / "fake_resume.pdf")
-        create_fake_resume(directory)
-
-        # Path doesn't automatically create directory, use mkdir
-
-        llm_client = fake_llm_client_client_error
-        repo = ResumeRepository(tmp_path / "resumes")
-        service = resume_service.ResumeService(repo, llm_client)
+    def test_resume_llm_client_error(self, fake_llm_client_client_error):
+        mock_repo = MagicMock()
+        mock_repo.get_resume_content.return_value = create_fake_resume()
+        service = resume_service.ResumeService(mock_repo, fake_llm_client_client_error)
         with pytest.raises(errors.ClientError):
-            service.analyze_resume("description")
+            service.analyze_resume(1, 1, "description")
 
-    def test_resume_llm_API_error(self, fake_llm_client_api_error, tmp_path):
-
-        dir = Path(tmp_path / "resumes")
-        dir.mkdir(parents=True, exist_ok=True)
-        directory = str(dir / "fake_resume.pdf")
-        create_fake_resume(directory)
-
-        # Path doesn't automatically create directory, use mkdir
-
-        llm_client = fake_llm_client_api_error
-        repo = ResumeRepository(tmp_path / "resumes")
-        service = resume_service.ResumeService(repo, llm_client)
+    def test_resume_llm_API_error(self, fake_llm_client_api_error):
+        mock_repo = MagicMock()
+        mock_repo.get_resume_content.return_value = create_fake_resume()
+        service = resume_service.ResumeService(mock_repo, fake_llm_client_api_error)
         with pytest.raises(errors.APIError):
-            service.analyze_resume("description")
+            service.analyze_resume(1, 1, "description")
 
 
 class TestAddJob:
@@ -213,38 +195,138 @@ class TestNotifications:
             notifier.send_add_notification("Test", "Company")
 
 
+UPLOADED_ON = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
+
+
 class TestResumeService:
-    def test_add_resume(self, tmp_path, api_key):
-        dir = Path(tmp_path / "Fake_Desktop")
-        dir.mkdir(parents=True, exist_ok=True)
-        directory = str(dir / "fake_resume.pdf")
-        create_fake_resume(directory)
+    def test_upload_resume_calls_repo(self):
+        mock_repo = MagicMock()
+        service = resume_service.ResumeService(mock_repo, MagicMock())
+        content = create_fake_resume()
 
-        # add the resume
-        resume = dir / "fake_resume.pdf"
+        service.upload_resume(1, "fake_resume.pdf", content, "resume text")
 
-        repo = ResumeRepository(tmp_path / "resumes")
-        client = LLM_Client(api_key)
-        service = resume_service.ResumeService(repo, client)
-        try:
-            service.upload_resume(resume)
-        except OSError as e:
-            pytest.fail(f"Unexpected OSError Raised {e}")
+        mock_repo.add_resume.assert_called_once_with(
+            1, "fake_resume.pdf", content, "resume text"
+        )
 
-        # get resumes
-        resume_list = service.get_resumes()
-        assert len(resume_list) == 1
-        assert "fake_resume.pdf" in str(resume_list[0])
-        assert Path(tmp_path / "resumes" / "fake_resume.pdf") == resume_list[0]
-
-    def test_add_resume_does_not_exist(self, tmp_path, api_key):
-        # add the resume
+    def test_upload_resume_wraps_db_error(self):
+        mock_repo = MagicMock()
+        mock_repo.add_resume.side_effect = psycopg.Error("connection lost")
+        service = resume_service.ResumeService(mock_repo, MagicMock())
 
         with pytest.raises(ResumeUploadError):
-            dir = Path(tmp_path / "Fake_Desktop")
-            dir.mkdir(parents=True, exist_ok=True)
-            resume = dir / "fake_resume.pdf"
-            repo = ResumeRepository(tmp_path / "resumes")
-            client = LLM_Client(api_key)
-            service = resume_service.ResumeService(repo, client)
-            service.upload_resume(resume)
+            service.upload_resume(1, "fake_resume.pdf", b"%PDF", "text")
+
+    def test_get_resumes_maps_rows_to_models(self):
+        mock_repo = MagicMock()
+        mock_repo.get_resumes.return_value = [
+            (1, "resume_a.pdf", UPLOADED_ON),
+            (2, "resume_b.pdf", UPLOADED_ON),
+        ]
+        service = resume_service.ResumeService(mock_repo, MagicMock())
+
+        resumes = service.get_resumes(1)
+
+        assert resumes == [
+            Resume(resume_id=1, file_name="resume_a.pdf", upload_date=UPLOADED_ON),
+            Resume(resume_id=2, file_name="resume_b.pdf", upload_date=UPLOADED_ON),
+        ]
+        mock_repo.get_resumes.assert_called_once_with(1)
+
+    def test_get_resumes_no_resumes_returns_empty_list(self):
+        mock_repo = MagicMock()
+        mock_repo.get_resumes.return_value = []
+        service = resume_service.ResumeService(mock_repo, MagicMock())
+
+        assert service.get_resumes(1) == []
+
+    def test_get_resumes_wraps_db_error(self):
+        mock_repo = MagicMock()
+        mock_repo.get_resumes.side_effect = psycopg.Error("connection lost")
+        service = resume_service.ResumeService(mock_repo, MagicMock())
+
+        with pytest.raises(ResumeAccessError):
+            service.get_resumes(1)
+
+    def test_get_resume_by_id_maps_row_to_model(self):
+        mock_repo = MagicMock()
+        mock_repo.get_resume_by_id.return_value = (5, "resume.pdf", UPLOADED_ON)
+        service = resume_service.ResumeService(mock_repo, MagicMock())
+
+        resume = service.get_resume_by_id(1, 5)
+
+        assert resume == Resume(
+            resume_id=5, file_name="resume.pdf", upload_date=UPLOADED_ON
+        )
+        mock_repo.get_resume_by_id.assert_called_once_with(1, 5)
+
+    @pytest.mark.parametrize(
+        "error", [FileNotFoundError(), psycopg.Error("connection lost")]
+    )
+    def test_get_resume_by_id_wraps_errors(self, error):
+        mock_repo = MagicMock()
+        mock_repo.get_resume_by_id.side_effect = error
+        service = resume_service.ResumeService(mock_repo, MagicMock())
+
+        with pytest.raises(ResumeAccessError):
+            service.get_resume_by_id(1, 67)
+
+    @pytest.mark.parametrize("repo_result", [True, False])
+    def test_delete_resume_returns_repo_result(self, repo_result):
+        mock_repo = MagicMock()
+        mock_repo.delete_resume.return_value = repo_result
+        service = resume_service.ResumeService(mock_repo, MagicMock())
+
+        assert service.delete_resume(1, 5) is repo_result
+        mock_repo.delete_resume.assert_called_once_with(1, 5)
+
+    def test_delete_resume_wraps_db_error(self):
+        mock_repo = MagicMock()
+        mock_repo.delete_resume.side_effect = psycopg.Error("connection lost")
+        service = resume_service.ResumeService(mock_repo, MagicMock())
+
+        with pytest.raises(ResumeAccessError):
+            service.delete_resume(1, 5)
+
+    def test_get_resume_content_returns_bytes(self):
+        mock_repo = MagicMock()
+        mock_repo.get_resume_content.return_value = b"%PDF"
+        service = resume_service.ResumeService(mock_repo, MagicMock())
+
+        assert service.get_resume_content(1, 5) == b"%PDF"
+
+    @pytest.mark.parametrize(
+        "error", [FileNotFoundError(), psycopg.Error("connection lost")]
+    )
+    def test_get_resume_content_wraps_errors(self, error):
+        mock_repo = MagicMock()
+        mock_repo.get_resume_content.side_effect = error
+        service = resume_service.ResumeService(mock_repo, MagicMock())
+
+        with pytest.raises(ResumeAccessError):
+            service.get_resume_content(1, 67)
+
+    def test_analyze_resume_sends_pdf_text_to_llm(self):
+        mock_repo = MagicMock()
+        mock_repo.get_resume_content.return_value = create_fake_resume()
+        mock_llm = MagicMock()
+        mock_llm.send_prompt.return_value = "analysis"
+        service = resume_service.ResumeService(mock_repo, mock_llm)
+
+        assert service.analyze_resume(1, 5, "description") == "analysis"
+
+        resume_text, job_desc = mock_llm.send_prompt.call_args.args
+        assert "Hello, World!" in resume_text
+        assert job_desc == "description"
+        mock_repo.get_resume_content.assert_called_once_with(1, 5)
+
+    def test_analyze_resume_missing_resume_raises(self):
+        mock_repo = MagicMock()
+        mock_repo.get_resume_content.side_effect = FileNotFoundError()
+        mock_llm = MagicMock()
+        service = resume_service.ResumeService(mock_repo, mock_llm)
+
+        with pytest.raises(ResumeAccessError):
+            service.analyze_resume(1, 67, "description")
+        mock_llm.send_prompt.assert_not_called()
