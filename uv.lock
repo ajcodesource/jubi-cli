@@ -672,6 +672,7 @@ dependencies = [
     { name = "pyfiglet" },
     { name = "pypdf" },
     { name = "python-dotenv" },
+    { name = "python-multipart" },
     { name = "requests" },
     { name = "rich-click" },
 ]
@@ -695,6 +696,7 @@ requires-dist = [
     { name = "pyfiglet", specifier = ">=1.0.4" },
     { name = "pypdf", specifier = ">=6.21.4" },
     { name = "python-dotenv", specifier = ">=1.2.3" },
+    { name = "python-multipart", specifier = ">=0.0.32" },
     { name = "requests", specifier = ">=2.34.2,<3.0.0" },
     { name = "rich-click", specifier = ">=1.9.9" },
 ]

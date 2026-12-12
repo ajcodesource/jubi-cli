@@ -1,13 +1,14 @@
 import requests as req
 from pathlib import Path
 from jubi.api.core.models.Job import Job
+from jubi.api.core.models.ResumeAnalysis import ResumeAnalysisRequest
 from jubi.exceptions.exceptions import JobValidationError
-from jubi.api.core.services.resume_service import ResumeService
 
 
-def getAnalysis(job_desc: Path):
-    description = ResumeService.get_job_description(job_desc)
-    payload = {"job_description": description, "resume_id": 0}
+def getAnalysis(resume_id: int | None, job_desc: Path):
+    description = job_desc.read_text()
+    rereq = ResumeAnalysisRequest(job_description=description, resume_id=resume_id)
+    payload = rereq.model_dump(mode="json")
     res = req.post("http://127.0.0.1:8000/resume/analyze", json=payload)
     return res
 
@@ -50,11 +51,11 @@ def updateJob(job_id: int, new_status: str):
 
 
 def getResumes():
-    res = req.get("http://127.0.0.1:8000/resume")
+    res = req.get("http://127.0.0.1:8000/resume/")
     return res
 
 
 def uploadResume(resume: Path):
-    resume_path = str(resume)
-    res = req.post(f"http://127.0.0.1:8000/resume/upload/?resume_path={resume_path}")
+    resume_file = {'file': open(resume, 'rb')}
+    res = req.post(f"http://127.0.0.1:8000/resume/", files=resume_file)
     return res

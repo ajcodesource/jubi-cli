@@ -165,10 +165,11 @@ def update(job_id, status):
 @click.argument(
     "job_file", type=click.Path(exists=True, dir_okay=False, path_type=Path)
 )
-def analyze(job_file):
+@click.option("--resume-id", "-i", required=False, help="Resume ID")
+def analyze(job_file, resume_id):
     try:
         click.echo(f"Generating your analysis for {Path(job_file).name}")
-        res = controller.getAnalysis(job_file)
+        res = controller.getAnalysis(resume_id, job_file)
     except ConnectionError:
         raise click.ClickException(SERVER_UNREACHABLE)
 
@@ -224,6 +225,7 @@ def resumes():
         raise click.ClickException(f"[ERROR] {_error_message(res)}")
 
     else:
+        click.echo("---Resumes---")
         list_resumes = res.json()["resumes"]
-        for i, resume in enumerate(list_resumes, start=1):
-            click.echo(f"({i}) {resume}")
+        for resume in list_resumes:
+            click.echo(f"({resume.resume_id}) {resume.file_name} {resume.upload_date}")

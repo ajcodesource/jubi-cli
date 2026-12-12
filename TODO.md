@@ -93,14 +93,14 @@ Today `jubi upload` sends a file *path*, and the server copies the file from its
 - [x] A migration for the `resumes` table. Decide whether to store the extracted text at upload time, at analysis time, or both.
 - [x] Rewrite `ResumeRepository` on top of Postgres, with the connection passed in (the same style as `JobRepository`). Update its tests.
 - [x] The resume routes get their service through `Depends`, like the jobs routes do. Stop building it inside each handler.
-- [ ] `POST /resume` takes an `UploadFile`
-    - [ ] Reject anything that isn't a PDF: check that the file starts with `%PDF-`, and don't trust the filename or the content type
-    - [ ] Reject files over a size limit you choose (2 MB, say) with a 413
-- [ ] `GET /resume` returns `id`, `filename` and `uploaded_at` for each resume
-- [ ] `POST /resume/analyze` uses `resume_id`, and returns 404 if that resume doesn't exist
-- [ ] CLI `upload` sends the file's bytes as multipart form data through `controller.py`
-- [ ] CLI `analyze` reads the job description file itself, and `controller.py` stops importing `ResumeService` (the CLI must not import server code)
-- [ ] CLI `resumes` shows ids, and `analyze` takes `--resume-id` (the default is the newest resume)
+- [x] `POST /resume` takes an `UploadFile`
+    - [x] Reject anything that isn't a PDF: check that the file starts with `%PDF-`, and don't trust the filename or the content type
+    - [x] Reject files over a size limit you choose (2 MB, say) with a 413
+- [x] `GET /resume` returns `id`, `filename` and `uploaded_at` for each resume
+- [x] `POST /resume/analyze` uses `resume_id`, and returns 404 if that resume doesn't exist
+- [x] CLI `upload` sends the file's bytes as multipart form data through `controller.py`
+- [x] CLI `analyze` reads the job description file itself, and `controller.py` stops importing `ResumeService` (the CLI must not import server code)
+- [x] CLI `resumes` shows ids, and `analyze` takes `--resume-id` (the default is the newest resume)
 - [x] Delete the `platformdirs` storage code and the leftover `# TODO` in `resume_repository.py`
 
 **Read first**
