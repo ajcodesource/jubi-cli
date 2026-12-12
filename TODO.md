@@ -161,14 +161,14 @@ Auth (Phase 5) changes every route. Put tests around the routes first so you can
 Once the API is on the internet, anyone who finds the URL can read your jobs and spend your Gemini quota. Finish auth before you deploy.
 
 **First, fix the bugs found in the last code read.** For each one, work out why it's wrong before you fix it.
-- [ ] `auth_route.py`: it calls `service._admin_generate_API_key`, which doesn't exist; its `tags` says `"jobs"`; and `api.py` never includes the router
-- [ ] `auth_repository.py:13`: look closely at the `FROM users` line in `_get_user_id`
-- [ ] `auth_repository.py:30`: which password does `add_new_api_key` look the user up with, and what does the table store?
-- [ ] `auth_repository.py:43`: is the cursor still open when `fetchone()` runs?
-- [ ] `auth_service.py:40`: which half of the tuple from `_generate_api_key()` does `generate_new_user_key` keep? Then, why does it call `authorize_user` with the *new* key?
-- [ ] `auth_service.py:66`: `get_hashed_api_key` returns one row. What happens once a user has two active keys?
-- [ ] `auth_service.py:92`: `auth_user_by_API_key` hands the password hash back to its caller
-- [ ] Schema: `password` is `UNIQUE` and `username` isn't. Fix it with a migration.
+- [x] `auth_route.py`: it calls `service._admin_generate_API_key`, which doesn't exist; its `tags` says `"jobs"`; and `api.py` never includes the router
+- [x] `auth_repository.py:13`: look closely at the `FROM users` line in `_get_user_id`
+- [x] `auth_repository.py:30`: which password does `add_new_api_key` look the user up with, and what does the table store?
+- [x] `auth_repository.py:43`: is the cursor still open when `fetchone()` runs?
+- [x] `auth_service.py:40`: which half of the tuple from `_generate_api_key()` does `generate_new_user_key` keep? Then, why does it call `authorize_user` with the *new* key?
+- [x] `auth_service.py:66`: `get_hashed_api_key` returns one row. What happens once a user has two active keys?
+- [x] `auth_service.py:92`: `auth_user_by_API_key` hands the password hash back to its caller
+- [x] Schema: `password` is `UNIQUE` and `username` isn't. Fix it with a migration.
 - [ ] `client/auth_cmd.py:20`: raises `TypeError` on import, because plain `click.argument` has no `help=` parameter
 
 **Then build it.**

@@ -56,6 +56,6 @@ def getResumes():
 
 
 def uploadResume(resume: Path):
-    resume_file = {'file': open(resume, 'rb')}
+    resume_file = {"file": open(resume, "rb")}
     res = req.post(f"http://127.0.0.1:8000/resume/", files=resume_file)
     return res

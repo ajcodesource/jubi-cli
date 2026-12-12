@@ -21,7 +21,7 @@ class AuthService:
         hashed_key = hashlib.sha256(api_key.encode()).hexdigest()
         return (api_key, hashed_key)
 
-    def add_user(self, username: str, password: str) -> tuple[datetime, str] | None:
+    def add_user(self, username: str, password: str) -> tuple[datetime, str]:
         api_key, hashed_key = self._generate_api_key()
         password_hash = hashlib.sha256(password.encode()).hexdigest()
         # if user already exists, they should have a password hash
@@ -31,21 +31,22 @@ class AuthService:
 
         _, date_created = self.repository.add_user(username, password_hash, hashed_key)
 
-        if date_created:
-            return (date_created, api_key)
-        else:
-            return None
+        return (date_created, api_key)
 
+    # Generate key for existing user
     def generate_new_user_key(self, username, password):
-        _, new_api_key = self._generate_api_key()
-        self.authorize_user(username, password, new_api_key)
-        success = self.repository.add_new_api_key(username, password, new_api_key)
+        new_api_key, new_api_key_hash = self._generate_api_key()
+        hash_pwd = hashlib.sha256(password.encode()).hexdigest()
+        self.authorize_user(username, password)
+        success = self.repository.add_new_api_key(username, hash_pwd, new_api_key_hash)
         if success:
             return (success[1], new_api_key)
+        else:
+            raise UserDoesntExistError("User does not exist")
 
     def revoke_API_key(self, username, password, api_key):
         hashed_api = hashlib.sha256(api_key.encode()).hexdigest()
-        auth = self.authorize_user(username, password, api_key)
+        self.authorize_user(username, password, api_key)
         revoked = self.repository.revoke_api_key(hashed_api)
         if revoked is None:
             raise UserDoesntExistError("User Does Not Exist")
@@ -89,5 +90,4 @@ class AuthService:
         if not user:
             raise JubiAuthenticationError("User Does Not Exist or Key was revoked")
         else:
-            user_id, _, _ = user
-            return user_id
+            return user

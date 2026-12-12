@@ -51,7 +51,7 @@ def upload_resume(
     service: Annotated[ResumeService, Depends(get_resume_service)],
     user_id: Annotated[int, Depends(get_user_id)],
 ):
-    if resume.size is None :
+    if resume.size is None:
         return JSONResponse(
             status_code=status.HTTP_400_BAD_REQUEST,
             content={
@@ -67,7 +67,6 @@ def upload_resume(
                 "message": "File too big",
             },
         )
-
 
     try:
         reader = PdfReader(io.BytesIO(resume.file.read()))
