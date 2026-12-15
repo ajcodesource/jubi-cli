@@ -15,7 +15,6 @@ from jubi.api.core.services.resume_service import ResumeService
 from jubi.integrations.gemini.llm_client import LLM_Client
 from jubi.integrations.notifications import Notifications
 
-
 api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 
 

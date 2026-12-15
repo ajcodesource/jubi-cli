@@ -1,11 +1,9 @@
+from pathlib import Path
+
+from google import genai
 from pydantic import SecretStr
 
-from jubi.api.config import config
 from jubi.api.core.models.ResumeAnalysis import ResumeModelResponse
-from dotenv import load_dotenv
-import os
-from google import genai
-from pathlib import Path
 
 
 class LLM_Client:

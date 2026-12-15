@@ -1,13 +1,11 @@
 class JobWriteError(Exception):
     """Raised when a job cant be written"""
 
-    pass
 
 
 class JobValidationError(Exception):
     """Raised when a job is formatted incorrectly"""
 
-    pass
 
 
 class NotificationError(Exception):
@@ -19,7 +17,7 @@ class ResumeUploadError(Exception):
 
 
 class ResumeAccessError(Exception):
-    """Raise when access fails"""
+    """Raise when access fails database resume"""
 
 
 class JobDescriptionError(Exception):
@@ -29,19 +27,16 @@ class JobDescriptionError(Exception):
 class JobRetrievalError(Exception):
     """Raise when no job"""
 
-    pass
 
 
 class JobDeletionError(Exception):
     """Raise when no job"""
 
-    pass
 
 
 class JobUpdateError(Exception):
     """Raise when no job"""
 
-    pass
 
 
 class JubiAuthenticationError(Exception):
@@ -62,3 +57,7 @@ class WrongPasswordError(JubiAuthenticationError):
 
 class UnauthorizedUserError(JubiAuthenticationError):
     """Raise when not user"""
+
+
+class ResumeNotFoundError(Exception):
+    """Raised when a resume doesn't exist"""

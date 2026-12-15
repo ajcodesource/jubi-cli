@@ -1,14 +1,12 @@
+import hashlib
+import secrets
 from datetime import datetime
 
 from jubi.api.core.repository.auth_repository import AuthRepository
-import secrets
-import hashlib
-from psycopg import Error as PGError
 from jubi.exceptions.exceptions import (
     JubiAuthenticationError,
     UserAlreadyExistsError,
     UserDoesntExistError,
-    UnauthorizedUserError,
 )
 
 
@@ -58,10 +56,7 @@ class AuthService:
             hashed_api_key = hashlib.sha256(api_key.encode()).hexdigest()
             password_hash = hashlib.sha256(password.encode()).hexdigest()
             user_password_hash = self.repository.get_password_hash(username)
-            if user_password_hash is None:
-                raise JubiAuthenticationError("Invalid Credentials")
-
-            elif user_password_hash != password_hash:
+            if user_password_hash is None or user_password_hash != password_hash:
                 raise JubiAuthenticationError("Invalid Credentials")
 
             user_api_key = self.repository.get_hashed_api_key(username, password_hash)
@@ -76,10 +71,7 @@ class AuthService:
         else:
             password_hash = hashlib.sha256(password.encode()).hexdigest()
             user_password_hash = self.repository.get_password_hash(username)
-            if user_password_hash is None:
-                raise JubiAuthenticationError("Invalid Credentials")
-
-            elif user_password_hash != password_hash:
+            if user_password_hash is None or user_password_hash != password_hash:
                 raise JubiAuthenticationError("Invalid Credentials")
             else:
                 return (username, api_key)

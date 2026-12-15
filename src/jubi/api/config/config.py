@@ -1,8 +1,8 @@
 from functools import lru_cache
-
-from pydantic_settings import BaseSettings, SettingsConfigDict
-from pydantic import SecretStr
 from pathlib import Path
+
+from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENV_DIR = Path(__file__).resolve().parents[4] / ".env"
 

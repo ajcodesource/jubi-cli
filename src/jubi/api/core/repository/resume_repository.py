@@ -1,8 +1,5 @@
 from psycopg import Connection
 
-from jubi.api.core.models.Resume import Resume
-
-
 GET_RESUMES = """
         SELECT resume_id, file_name, uploaded_on
         FROM resumes
@@ -30,6 +27,13 @@ GET_BYTES = """
 SELECT resume_file
 FROM resumes
 WHERE user_id = %s AND resume_id = %s 
+"""
+
+GET_RESUMES_BY_DATE = """
+        SELECT resume_id, file_name, uploaded_on
+        FROM resumes
+        WHERE user_id = %s
+        ORDER BY uploaded_on DESC
 """
 
 
@@ -74,3 +78,11 @@ class ResumeRepository:
             if resume is None:
                 raise FileNotFoundError
             return resume
+    def get_most_recent_resume(self, user_id):
+        with self.db_conn.transaction(), self.db_conn.cursor() as cursor:
+            cursor.execute(GET_RESUMES_BY_DATE, (user_id,))
+            resume = cursor.fetchone()
+            if resume is None:
+                raise FileNotFoundError
+            return resume
+

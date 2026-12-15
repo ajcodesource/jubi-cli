@@ -1,9 +1,10 @@
+from datetime import UTC, datetime
+
 import psycopg
 import pytest
+
 from jubi.api.core.repository.auth_repository import AuthRepository
 from jubi.api.core.services.auth_service import AuthService
-from datetime import datetime, timezone
-
 from jubi.exceptions.exceptions import JubiAuthenticationError
 
 
@@ -13,11 +14,11 @@ class Test_Auth_Service:
         with psycopg.connect(use_database) as conn:
             username = "akliamrous"
             password = "themostsecurepassword123"
-            before = datetime.now(timezone.utc)
+            before = datetime.now(UTC)
             repo = AuthRepository(conn)
             service = AuthService(repo)
             ret = service.add_user(username, password)
-            after = datetime.now(timezone.utc)
+            after = datetime.now(UTC)
 
             assert ret is not None
             assert ret[0] >= before and ret[0] <= after

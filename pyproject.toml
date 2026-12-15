@@ -23,6 +23,7 @@ dependencies = [
     "fpdf2>=2.9.0",
     "pydantic-settings>=2.15.0",
     "python-multipart>=0.0.32",
+    "httpx2>=2.18.1",
 ]
 
 [project.scripts]

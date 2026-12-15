@@ -1,8 +1,9 @@
 from datetime import datetime
+
 from psycopg import Connection
 
 
-class JobRepository(object):
+class JobRepository:
     def __init__(self, db_connection: Connection):
 
         self.db = db_connection

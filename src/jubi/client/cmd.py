@@ -1,11 +1,12 @@
-import click
-from requests import ConnectionError, Response
-from jubi.client import controller
-from jubi.api.core.models.Job import Job, JobStatus
-from jubi.exceptions.exceptions import JobValidationError
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
+import click
+from requests import ConnectionError, Response
+
+from jubi.api.core.models.Job import Job, JobStatus
+from jubi.client import controller
+from jubi.exceptions.exceptions import JobValidationError
 
 SERVER_UNREACHABLE = "[ERROR] Could not connect to the server. Please try again later."
 
@@ -29,7 +30,7 @@ def _error_message(res: Response) -> str:
     "-d",
     prompt="Enter the date applied. Default:",
     type=click.DateTime(formats=["%Y-%m-%d"]),
-    default=datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+    default=datetime.now(UTC).strftime("%Y-%m-%d"),
 )
 @click.option(
     "--status",
@@ -176,11 +177,11 @@ def analyze(job_file, resume_id):
     if not res.ok:
         if res.status_code == 404:
             raise click.ClickException(
-                f"[ERROR] There are no resumes in Jubi to analyze"
+                "[ERROR] There are no resumes in Jubi to analyze"
             )
         elif res.status_code == 500:
             raise click.ClickException(
-                f"[ERROR] Something went wrong. Try again later."
+                "[ERROR] Something went wrong. Try again later."
             )
         else:
             raise click.ClickException(f"[ERROR] {_error_message(res)}")
@@ -228,4 +229,6 @@ def resumes():
         click.echo("---Resumes---")
         list_resumes = res.json()["resumes"]
         for resume in list_resumes:
-            click.echo(f"({resume.resume_id}) {resume.file_name} {resume.upload_date}")
+            click.echo(
+                f"({resume['resume_id']}) {resume['file_name']} {resume['upload_date']}"
+            )

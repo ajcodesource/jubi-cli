@@ -1,9 +1,11 @@
+from datetime import datetime
+
 import psycopg
 import pytest
-from jubi.api.core.repository.resume_repository import ResumeRepository
-from jubi.api.core.repository.job_repository import JobRepository
 from fpdf import FPDF
-from datetime import datetime
+
+from jubi.api.core.repository.job_repository import JobRepository
+from jubi.api.core.repository.resume_repository import ResumeRepository
 
 
 def create_fake_resume() -> bytes:

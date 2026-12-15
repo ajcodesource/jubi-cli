@@ -122,10 +122,10 @@ Today `jubi upload` sends a file *path*, and the server copies the file from its
 
 Auth (Phase 5) changes every route. Put tests around the routes first so you can tell what you broke.
 
-- [ ] **Pick one error shape before you write the tests**, because the tests will lock it in
-    - [ ] Today some routes raise `HTTPException(detail=...)` and others return `JSONResponse({"success": ..., "message": ...})`. Choose one.
-    - [ ] Register `app.exception_handler`s that map domain exceptions to status codes (`JobRetrievalError` to 500, `JobValidationError` to 400, and so on), so the routes can drop their `try/except` blocks.
-    - [ ] This also fixes the 400 from `POST /jobs/` that says "unexpected server error".
+- [x] **Pick one error shape before you write the tests**, because the tests will lock it in
+    - [x] Today some routes raise `HTTPException(detail=...)` and others return `JSONResponse({"success": ..., "message": ...})`. Choose one.
+    - [x] Register `app.exception_handler`s that map domain exceptions to status codes (`JobRetrievalError` to 500, `JobValidationError` to 400, and so on), so the routes can drop their `try/except` blocks.
+    - [x] This also fixes the 400 from `POST /jobs/` that says "unexpected server error".
 - [ ] `GET /jobs/` returns a list of objects with a `job_id` field (use a `response_model`) instead of `[id, Job]` pairs. Update `jubi list` to match.
 - [ ] Move history to `GET /jobs/{job_id}/history`. The controller also calls `/jobs/history/` with a trailing slash, which costs an extra 307 redirect.
 - [ ] `tests/test_api.py`, using `TestClient` and `app.dependency_overrides` to swap in fake services (no database)
@@ -169,7 +169,7 @@ Once the API is on the internet, anyone who finds the URL can read your jobs and
 - [x] `auth_service.py:66`: `get_hashed_api_key` returns one row. What happens once a user has two active keys?
 - [x] `auth_service.py:92`: `auth_user_by_API_key` hands the password hash back to its caller
 - [x] Schema: `password` is `UNIQUE` and `username` isn't. Fix it with a migration.
-- [ ] `client/auth_cmd.py:20`: raises `TypeError` on import, because plain `click.argument` has no `help=` parameter
+- [x] `client/auth_cmd.py:20`: raises `TypeError` on import, because plain `click.argument` has no `help=` parameter
 
 **Then build it.**
 - [ ] Hash passwords with argon2 (`argon2-cffi`) instead of SHA-256. Keep SHA-256 for API keys.

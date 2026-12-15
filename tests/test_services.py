@@ -1,7 +1,13 @@
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from unittest.mock import MagicMock
+
 import psycopg
 import pytest
+import requests as r
+from fpdf import FPDF
+from google.genai import errors
+from psycopg.errors import DatabaseError
+
 from jubi.api.core.models.Resume import Resume
 from jubi.api.core.repository import job_repository
 from jubi.api.core.services import resume_service
@@ -14,13 +20,10 @@ from jubi.exceptions.exceptions import (
     JobValidationError,
     NotificationError,
     ResumeAccessError,
+    ResumeNotFoundError,
     ResumeUploadError,
 )
 from jubi.integrations.notifications import Notifications
-from google.genai import errors
-import requests as r
-from fpdf import FPDF
-from psycopg.errors import DatabaseError
 
 
 def create_fake_resume() -> bytes:
@@ -195,7 +198,7 @@ class TestNotifications:
             notifier.send_add_notification("Test", "Company")
 
 
-UPLOADED_ON = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
+UPLOADED_ON = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
 
 
 class TestResumeService:
@@ -297,14 +300,18 @@ class TestResumeService:
         assert service.get_resume_content(1, 5) == b"%PDF"
 
     @pytest.mark.parametrize(
-        "error", [FileNotFoundError(), psycopg.Error("connection lost")]
+        ("error", "expected"),
+        [
+            (FileNotFoundError(), ResumeNotFoundError),
+            (psycopg.Error("connection lost"), ResumeAccessError),
+        ],
     )
-    def test_get_resume_content_wraps_errors(self, error):
+    def test_get_resume_content_wraps_errors(self, error, expected):
         mock_repo = MagicMock()
         mock_repo.get_resume_content.side_effect = error
         service = resume_service.ResumeService(mock_repo, MagicMock())
 
-        with pytest.raises(ResumeAccessError):
+        with pytest.raises(expected):
             service.get_resume_content(1, 67)
 
     def test_analyze_resume_sends_pdf_text_to_llm(self):
@@ -327,6 +334,6 @@ class TestResumeService:
         mock_llm = MagicMock()
         service = resume_service.ResumeService(mock_repo, mock_llm)
 
-        with pytest.raises(ResumeAccessError):
+        with pytest.raises(ResumeNotFoundError):
             service.analyze_resume(1, 67, "description")
         mock_llm.send_prompt.assert_not_called()

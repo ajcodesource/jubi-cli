@@ -1,19 +1,17 @@
+import pydantic
+from psycopg import Error as PGError
+
 from jubi.api.core.models.Job import Job
-from jubi.integrations.notifications import Notifications
 from jubi.exceptions.exceptions import (
     JobDeletionError,
     JobRetrievalError,
     JobUpdateError,
-    JobWriteError,
     JobValidationError,
-    NotificationError,
+    JobWriteError,
 )
-from requests.exceptions import RequestException
-from psycopg import Error as PGError
-import pydantic
 
 
-class JobService(object):
+class JobService:
     def __init__(self, repository):
         self.job_repository = repository
 
@@ -74,5 +72,5 @@ class JobService(object):
                 job_id=job_id, new_status=new_status
             )
             return result
-        except PGError as e:
-            raise JobUpdateError(f"couldnt update")
+        except PGError:
+            raise JobUpdateError("couldnt update")

@@ -1,6 +1,5 @@
 import click
-from requests import ConnectionError, Response
-from jubi.client import controller
+from requests import Response
 
 SERVER_UNREACHABLE = "[ERROR] Could not connect to the server. Please try again later."
 
@@ -17,6 +16,6 @@ def _error_message(res: Response) -> str:
 
 
 @click.command(name="login", help="Generate a new API key and add user")
-@click.argument("username", help="Username")
+@click.argument("username")
 def login(username: str):
     pass

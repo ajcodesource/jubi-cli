@@ -1,11 +1,11 @@
-from psycopg import conninfo
 import psycopg
-from pydantic import SecretStr
-import pytest
 import psycopg as postgres
-from jubi.api.config.config import Settings, get_config
+import pytest
 from google.genai import errors
+from psycopg import conninfo
+from pydantic import SecretStr
 
+from jubi.api.config.config import Settings, get_config
 from jubi.api.core.repository.migrations.runner import MigrationsRunner
 
 
@@ -14,7 +14,7 @@ def settings() -> Settings:
     return get_config()
 
 
-@pytest.fixture(autouse=True)
+@pytest.fixture
 def use_database(settings):
     """Reset the test database's tables and return its connection string."""
     connection_string = settings.testdatabase

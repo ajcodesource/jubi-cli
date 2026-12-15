@@ -1,21 +1,20 @@
 import io
-from pathlib import Path
+
+from psycopg import Error as PostgresError
+from pypdf import PdfReader
+
+from jubi.api.core.models.Resume import Resume
 from jubi.api.core.repository.resume_repository import ResumeRepository
 from jubi.exceptions.exceptions import (
-    JobDescriptionError,
     ResumeAccessError,
+    ResumeNotFoundError,
     ResumeUploadError,
 )
-from requests.exceptions import RequestException
-from pypdf import PdfReader
 from jubi.integrations.gemini.llm_client import LLM_Client
-from jubi.integrations.notifications import Notifications
-from psycopg import Error as PostgresError
-from jubi.api.core.models.Resume import Resume
 
 
-class ResumeService(object):
-    def __init__(self, resume_repository: ResumeRepository, llm_client):
+class ResumeService:
+    def __init__(self, resume_repository: ResumeRepository, llm_client: LLM_Client):
         self.repo = resume_repository
         self.llm = llm_client
 
@@ -36,6 +35,16 @@ class ResumeService(object):
                 for resume in rows
             ]
             return res
+        except PostgresError as e:
+            raise ResumeAccessError(f"Failed to get resumes {e}")
+        except FileNotFoundError as e:
+            raise ResumeAccessError(f"Failed to get resumes {e}")
+
+    def get_most_recent_resume(self, user_id: int) -> Resume:
+        try:
+            res = self.repo.get_most_recent_resume(user_id)
+            resume = Resume(resume_id=res[0], file_name=res[1], upload_date=res[2])
+            return resume
         except PostgresError as e:
             raise ResumeAccessError(f"Failed to get resumes {e}")
         except FileNotFoundError as e:
@@ -69,7 +78,7 @@ class ResumeService(object):
         except PostgresError as e:
             raise ResumeAccessError(f"Failed to delete resume {e}")
         except FileNotFoundError as e:
-            raise ResumeAccessError(f"Failed to get resume {e}")
+            raise ResumeNotFoundError(f"Failed to get resume {e}")
 
     def analyze_resume(self, user_id: int, resume_id: int, job_desc: str):
         resume_content = self.get_resume_content(user_id, resume_id)

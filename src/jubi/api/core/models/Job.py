@@ -1,6 +1,7 @@
-from pydantic import BaseModel
-from enum import StrEnum
 from datetime import datetime
+from enum import StrEnum
+
+from pydantic import BaseModel
 
 
 class JobStatus(StrEnum):

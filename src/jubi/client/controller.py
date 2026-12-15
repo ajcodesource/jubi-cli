@@ -1,5 +1,7 @@
-import requests as req
 from pathlib import Path
+
+import requests as req
+
 from jubi.api.core.models.Job import Job
 from jubi.api.core.models.ResumeAnalysis import ResumeAnalysisRequest
 from jubi.exceptions.exceptions import JobValidationError
@@ -56,6 +58,6 @@ def getResumes():
 
 
 def uploadResume(resume: Path):
-    resume_file = {"file": open(resume, "rb")}
-    res = req.post(f"http://127.0.0.1:8000/resume/", files=resume_file)
+    resume_file = {"resume": open(resume, "rb")}
+    res = req.post("http://127.0.0.1:8000/resume/", files=resume_file)
     return res

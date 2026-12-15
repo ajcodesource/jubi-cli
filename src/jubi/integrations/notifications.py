@@ -1,10 +1,7 @@
+
 import requests as r
 
-from pathlib import Path
-from dotenv import load_dotenv
-import os
 from jubi.api.core.models.ResumeAnalysis import ResumeModelResponse
-from jubi.api.config import config
 
 
 class Notifications:

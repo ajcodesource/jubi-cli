@@ -1,9 +1,6 @@
 from pathlib import Path
 
-import psycopg
 from psycopg import Connection
-from psycopg import sql
-
 
 DEFAULT_SQL_DIR = Path(__file__).parent / "sql"
 SCHEMA_MIGRATION = """
@@ -33,7 +30,7 @@ SCHEMA_MIGRATION_EXISTS = """
         """
 
 
-class MigrationsRunner(object):
+class MigrationsRunner:
     def __init__(self, connection: Connection, sql_dir: Path | None = None):
         self.db_conn = connection
         self.sql = sql_dir if sql_dir else DEFAULT_SQL_DIR
