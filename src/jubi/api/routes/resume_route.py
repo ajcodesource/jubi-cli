@@ -11,7 +11,7 @@ from fastapi import (
 from pypdf import PdfReader
 from pypdf.errors import PyPdfError as PDFError
 
-from jubi.api.core.models.ResumeAnalysis import ResumeAnalysisRequest
+from jubi.api.core.models.resume_analysis import ResumeAnalysisRequest
 from jubi.api.core.services.notification_service import NotificationService
 from jubi.api.core.services.resume_service import ResumeService
 from jubi.api.dependencies import (

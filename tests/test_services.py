@@ -8,7 +8,7 @@ from fpdf import FPDF
 from google.genai import errors
 from psycopg.errors import DatabaseError
 
-from jubi.api.core.models.Resume import Resume
+from jubi.api.core.models.resume import Resume
 from jubi.api.core.repository import job_repository
 from jubi.api.core.services import resume_service
 from jubi.api.core.services.job_service import JobService

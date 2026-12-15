@@ -19,8 +19,8 @@ from fastapi.testclient import TestClient
 from fpdf import FPDF
 
 from jubi.api.api import app
-from jubi.api.core.models.Job import Job, JobStatus
-from jubi.api.core.models.ResumeAnalysis import ResumeAnalysisRequest
+from jubi.api.core.models.job import Job, JobStatus
+from jubi.api.core.models.resume_analysis import ResumeAnalysisRequest
 from jubi.api.core.services.job_service import JobService
 from jubi.api.core.services.notification_service import NotificationService
 from jubi.api.core.services.resume_service import ResumeService

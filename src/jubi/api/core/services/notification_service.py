@@ -1,6 +1,6 @@
 from requests import RequestException
 
-from jubi.api.core.models.ResumeAnalysis import ResumeModelResponse
+from jubi.api.core.models.resume_analysis import ResumeModelResponse
 from jubi.exceptions.exceptions import NotificationError
 from jubi.integrations.notifications import Notifications
 

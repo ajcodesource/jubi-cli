@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    # A throwaway Postgres for the DB tests. It starts before the steps run,
+    # and the health check makes the job wait until it accepts connections.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: jubi_test # must contain "test", or the use_database fixture refuses to run
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    # CI has no .env, so Settings reads these from the environment instead.
+    # The webhook and Gemini key are dummies: tests use fakes, never the real services.
+    env:
+      WEBHOOK: https://example.invalid/webhook
+      GEMINI_API: dummy-key
+      DATABASE: postgresql://postgres:postgres@localhost:5432/jubi_test
+      TESTDATABASE: postgresql://postgres:postgres@localhost:5432/jubi_test
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      # --locked fails if uv.lock is out of date with pyproject.toml.
+      # uv also installs the Python version that requires-python asks for.
+      - run: uv sync --locked
+
+      - run: uv run ruff check
+
+      - run: uv run pytest

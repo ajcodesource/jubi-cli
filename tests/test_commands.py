@@ -20,7 +20,7 @@ from click.testing import CliRunner
 from fpdf import FPDF
 from requests import ConnectionError
 
-from jubi.api.core.models.Job import JobStatus
+from jubi.api.core.models.job import JobStatus
 from jubi.client import controller
 from jubi.main import cli
 
@@ -55,7 +55,7 @@ def make_response():
         response = MagicMock()
         response.status_code = status_code
         response.json.return_value = json_body
-        response.ok = True if status_code < 400 else False
+        response.ok = status_code < 400 
         return response
 
     return _make_response
@@ -316,5 +316,5 @@ class Test_Login:
         # Any command getting a 401 -> exit 1, output mentions `jubi login`.
         # This is the message planned in TODO_SHIP step 7. Match it to whatever
         # you actually write. Goes to stderr.
-        expected = "Error: Your API key was rejected. Run `jubi login`.\n"
+        #expected = "Error: Your API key was rejected. Run `jubi login`.\n"
         pytest.skip("TODO")

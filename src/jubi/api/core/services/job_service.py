@@ -1,7 +1,7 @@
 import pydantic
 from psycopg import Error as PGError
 
-from jubi.api.core.models.Job import Job
+from jubi.api.core.models.job import Job
 from jubi.exceptions.exceptions import (
     JobDeletionError,
     JobRetrievalError,

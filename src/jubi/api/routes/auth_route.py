@@ -3,7 +3,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends
 
-from jubi.api.core.models.User import User
+from jubi.api.core.models.user import User
 from jubi.api.core.services.auth_service import AuthService
 from jubi.api.dependencies import get_auth_service
 

@@ -43,7 +43,7 @@ class MigrationsRunner:
         with self.db_conn.transaction(), self.db_conn.cursor() as cursor:
             cursor.execute("SELECT schema_version FROM schema_migration")
             results = cursor.fetchall()
-            version_set = set([file[0] for file in results])
+            version_set = {file[0] for file in results}
             return version_set
 
     def _schema_exists(self) -> bool:

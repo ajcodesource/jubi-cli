@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from jubi.api.core.models.Job import Job
+from jubi.api.core.models.job import Job
 from jubi.api.core.services.job_service import JobService
 from jubi.api.core.services.notification_service import NotificationService
 from jubi.api.dependencies import get_job_service, get_notification_service

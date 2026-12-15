@@ -4,7 +4,7 @@ from pathlib import Path
 import click
 from requests import ConnectionError, Response
 
-from jubi.api.core.models.Job import Job, JobStatus
+from jubi.api.core.models.job import Job, JobStatus
 from jubi.client import controller
 from jubi.exceptions.exceptions import JobValidationError
 

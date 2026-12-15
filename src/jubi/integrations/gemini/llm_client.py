@@ -3,7 +3,7 @@ from pathlib import Path
 from google import genai
 from pydantic import SecretStr
 
-from jubi.api.core.models.ResumeAnalysis import ResumeModelResponse
+from jubi.api.core.models.resume_analysis import ResumeModelResponse
 
 
 class LLM_Client:

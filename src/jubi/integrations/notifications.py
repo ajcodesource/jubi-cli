@@ -1,7 +1,7 @@
 
 import requests as r
 
-from jubi.api.core.models.ResumeAnalysis import ResumeModelResponse
+from jubi.api.core.models.resume_analysis import ResumeModelResponse
 
 
 class Notifications:
@@ -12,19 +12,15 @@ class Notifications:
         payload = {
             "content": f"An update to the position: {job_name} @ {company} was just made.",
         }
-        try:
-            r.post(self.webhook, json=payload, timeout=10)
-        except r.exceptions.RequestException as Error:
-            raise Error
+        r.post(self.webhook, json=payload, timeout=10)
+        
 
     def add_notif(self, job, company):
         payload = {
             "content": f"A new job was added to Jubi! It's {job} @ {company}. Good Luck, Akli!",
         }
-        try:
-            r.post(self.webhook, json=payload, timeout=10)
-        except r.exceptions.RequestException as Error:
-            raise Error
+        r.post(self.webhook, json=payload, timeout=10)
+        
 
     def analysis_notif(self, response: ResumeModelResponse):
         payload = {

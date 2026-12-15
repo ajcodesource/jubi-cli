@@ -3,7 +3,7 @@ import io
 from psycopg import Error as PostgresError
 from pypdf import PdfReader
 
-from jubi.api.core.models.Resume import Resume
+from jubi.api.core.models.resume import Resume
 from jubi.api.core.repository.resume_repository import ResumeRepository
 from jubi.exceptions.exceptions import (
     ResumeAccessError,
