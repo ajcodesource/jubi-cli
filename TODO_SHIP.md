@@ -28,8 +28,8 @@ If a day runs over, push everything after it back a day. Don't add scope to catc
     - [x] `jubi resumes` does `resume.resume_id`, but the JSON gives it dicts, not models
     - [x] `/resume/analyze` with no `resume_id` uses id 1, not the user's newest resume
 - [x] `uv run ruff check --fix src tests`
-- [ ] **CI:** `.github/workflows/ci.yml` runs checkout, install uv, `uv sync`, `uv run ruff check`, then `uv run pytest`, with a `postgres` service container
-    - [ ] CI has no `.env`, and `Settings` needs `WEBHOOK`, `DATABASE`, `TESTDATABASE` and `GEMINI_API`. Set them under `env:` in the workflow: dummy values for the webhook and the Gemini key, and point `TESTDATABASE` at the service container. Its database name must contain `test`, or the fixture's guard refuses to run.
+- [x] **CI:** `.github/workflows/ci.yml` runs checkout, install uv, `uv sync`, `uv run ruff check`, then `uv run pytest`, with a `postgres` service container
+    - [x] CI has no `.env`, and `Settings` needs `WEBHOOK`, `DATABASE`, `TESTDATABASE` and `GEMINI_API`. Set them under `env:` in the workflow: dummy values for the webhook and the Gemini key, and point `TESTDATABASE` at the service container. Its database name must contain `test`, or the fixture's guard refuses to run.
 
 **Done when:** CI is green on a push.
 
@@ -54,26 +54,26 @@ If a day runs over, push everything after it back a day. Don't add scope to catc
 Do the steps in order. Each one ends with something you can run.
 
 ### Step 1: a missing key gets 401, not 500
-- [ ] In `dependencies.py`, rename `get_user_id` to `get_current_user`. If `api_key` is `None`, raise `JubiAuthenticationError` before calling the service. The existing exception handler already turns that into 401 "Invalid credentials".
-- [ ] A missing, unknown or revoked key all get the same 401 body.
-- [ ] Delete `API_KEY_NAME` and `api_key_header` from `api.py`. `dependencies.py` has its own.
+- [x] In `dependencies.py`, rename `get_user_id` to `get_current_user`. If `api_key` is `None`, raise `JubiAuthenticationError` before calling the service. The existing exception handler already turns that into 401 "Invalid credentials".
+- [x] A missing, unknown or revoked key all get the same 401 body.
+- [x] Delete `API_KEY_NAME` and `api_key_header` from `api.py`. `dependencies.py` has its own.
 - **Run:** `curl -i localhost:8000/resume/` returns 401.
 
 ### Step 2: protect the routers
-- [ ] Pass `dependencies=[Depends(get_current_user)]` to the jobs `APIRouter(...)` and the resume `APIRouter(...)`. `/` and `/health` stay on `app`, unprotected.
-- [ ] Why put it on the router when the routes also take `user_id`? Because a route someone adds later without that parameter is still protected. FastAPI caches a dependency for the length of a request, so the key is still looked up only once.
+- [x] Pass `dependencies=[Depends(get_current_user)]` to the jobs `APIRouter(...)` and the resume `APIRouter(...)`. `/` and `/health` stay on `app`, unprotected.
+- [x] Why put it on the router when the routes also take `user_id`? Because a route someone adds later without that parameter is still protected. FastAPI caches a dependency for the length of a request, so the key is still looked up only once.
 - **Run:** `curl -i localhost:8000/jobs/` returns 401. Add `-H "X-API-Key: <key>"` and it returns 200.
 
 ### Step 3: slim `AuthService` down to the admin flow, with argon2 for passwords
-- [ ] `uv add argon2-cffi`. Hash passwords with `PasswordHasher().hash(...)`. Keep SHA-256 for API keys.
-- [ ] `AuthService` keeps three methods:
+- [x] `uv add argon2-cffi`. Hash passwords with `PasswordHasher().hash(...)`. Keep SHA-256 for API keys.
+- [x] `AuthService` keeps three methods:
     - `add_user(username, password)`: hash the password with argon2, create the user and their first key in one transaction, and return the plaintext key once
     - `rotate_key(username)`: revoke **all** of the user's active keys, insert a new one in the same transaction, and return it once
     - `get_user_by_API_key(api_key)`: unchanged
-- [ ] Delete `authorize_user`, `generate_new_user_key` and `revoke_API_key`, and the repository code only they use: `SELECT_USER_ID`, `SELECT_ACTIVE_API_KEY`, `add_new_api_key` and `get_hashed_api_key`. All of these look users up with `WHERE password = %s`, which can't work with argon2: its hashes are salted, so the same password hashes differently every time.
-- [ ] The repository needs: look up a `user_id` by username, insert a key for a `user_id`, and revoke every active key for a `user_id`.
+- [x] Delete `authorize_user`, `generate_new_user_key` and `revoke_API_key`, and the repository code only they use: `SELECT_USER_ID`, `SELECT_ACTIVE_API_KEY`, `add_new_api_key` and `get_hashed_api_key`. All of these look users up with `WHERE password = %s`, which can't work with argon2: its hashes are salted, so the same password hashes differently every time.
+- [x] The repository needs: look up a `user_id` by username, insert a key for a `user_id`, and revoke every active key for a `user_id`.
 - [ ] Update `tests/test_auth.py` to match: `add_user` returns a key that `get_user_by_API_key` accepts, the old key is rejected after `rotate_key`, and a duplicate username raises `UserAlreadyExistsError`.
-- [ ] Users already in your dev database have SHA-256 hashes. Delete them and recreate them in step 4.
+- [x] Users already in your dev database have SHA-256 hashes. Delete them and recreate them in step 4.
 
 ### Step 4: admin command
 - [ ] `src/jubi/admin.py` is a click group with two commands:

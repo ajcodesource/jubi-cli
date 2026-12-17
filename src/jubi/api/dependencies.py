@@ -14,6 +14,7 @@ from jubi.api.core.services.notification_service import NotificationService
 from jubi.api.core.services.resume_service import ResumeService
 from jubi.integrations.gemini.llm_client import LLM_Client
 from jubi.integrations.notifications import Notifications
+from jubi.exceptions.exceptions import JubiAuthenticationError
 
 api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 
@@ -42,10 +43,13 @@ def get_auth_service(
         yield service
 
 
-def get_user_id(
+def get_current_user(
     service: Annotated[AuthService, Depends(get_auth_service)],
     api_key: Annotated[str, Security(api_key_header)],
 ):
+    if api_key is None:
+        raise JubiAuthenticationError
+
     user_id = service.get_user_by_API_key(api_key)
     return user_id
 

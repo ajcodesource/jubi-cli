@@ -1,6 +1,7 @@
 from datetime import UTC, date, datetime
 from unittest.mock import MagicMock
-
+from argon2 import PasswordHasher
+from argon2.exceptions import VerifyMismatchError
 import psycopg
 import pytest
 import requests as r
@@ -10,7 +11,9 @@ from psycopg.errors import DatabaseError
 
 from jubi.api.core.models.resume import Resume
 from jubi.api.core.repository import job_repository
+from jubi.api.core.repository.auth_repository import AuthRepository
 from jubi.api.core.services import resume_service
+from jubi.api.core.services.auth_service import AuthService
 from jubi.api.core.services.job_service import JobService
 from jubi.api.core.services.notification_service import NotificationService
 from jubi.exceptions.exceptions import (
@@ -18,10 +21,12 @@ from jubi.exceptions.exceptions import (
     JobRetrievalError,
     JobUpdateError,
     JobValidationError,
+    JubiAuthenticationError,
     NotificationError,
     ResumeAccessError,
     ResumeNotFoundError,
     ResumeUploadError,
+    UserAlreadyExistsError,
 )
 from jubi.integrations.notifications import Notifications
 
@@ -337,3 +342,158 @@ class TestResumeService:
         with pytest.raises(ResumeNotFoundError):
             service.analyze_resume(1, 67, "description")
         mock_llm.send_prompt.assert_not_called()
+
+
+class TestAuthService:
+    """Logic only: the repository is a MagicMock, so no database.
+
+    Needs: AuthService, AuthRepository (for MagicMock(spec=AuthRepository)),
+    UserAlreadyExistsError, JubiAuthenticationError, and argon2's PasswordHasher
+    if you want to verify a hash.
+    """
+
+    def test_add_user_stores_hashes_not_plaintext(self):
+        # What did the service pass to repo.add_user (check call_args)?
+        # - the password argument isn't the plaintext, and PasswordHasher().verify
+        #   accepts it
+        # - the api key argument isn't the plaintext key the service returned
+        #   (it's the SHA-256 of it)
+
+        auth_repo = MagicMock(spec=AuthRepository)
+        auth_service = AuthService(auth_repo)
+        auth_repo.get_password_hash.return_value = None
+        auth_repo.add_user.return_value = (1, datetime.now())
+
+        _, api_key = auth_service.add_user("akli", "password123")
+
+        args = auth_repo.add_user.call_args.args
+        assert args[1] != "password123"
+
+        password_hash = PasswordHasher()
+        assert password_hash.verify(args[1], "password123")
+        assert api_key != args[2]
+
+    def test_add_user_returns_date_and_plaintext_key(self):
+        # repo.add_user returns (1, some_datetime) -> service returns
+        # (some_datetime, a key starting with "jubi_api_").
+        auth_repo = MagicMock(spec=AuthRepository)
+        auth_service = AuthService(auth_repo)
+        auth_repo.get_password_hash.return_value = None
+
+        date_created = datetime.now()
+        auth_repo.add_user.return_value = (1, date_created)
+
+        created_on, api_key = auth_service.add_user("akli", "password123")
+
+        assert created_on == date_created
+        assert api_key.startswith("jubi_api_")
+
+    def test_add_user_duplicate_raises(self):
+        # repo.get_password_hash returns a hash -> UserAlreadyExistsError,
+        # and repo.add_user was never called.
+        auth_repo = MagicMock(spec=AuthRepository)
+        auth_service = AuthService(auth_repo)
+        auth_repo.get_password_hash.return_value = "1i9023u982yqe8ywdbhqy8f"
+
+        with pytest.raises(UserAlreadyExistsError):
+            auth_service.add_user("akliamrous", "password123")
+
+        auth_repo.add_user.assert_not_called()
+
+
+    def test_rotate_key_unknown_user_raises(self):
+        # repo.get_user_id_by_username returns None -> JubiAuthenticationError,
+        # and nothing was revoked or inserted.
+        auth_repo = MagicMock(spec=AuthRepository)
+        auth_service = AuthService(auth_repo)
+        auth_repo.get_user_id_by_username.return_value = None
+        auth_repo.get_password_hash.return_value = None
+        auth_repo.add_user.return_value = (1, datetime.now())
+        auth_service.add_user("akli", "password123")
+
+        with pytest.raises(JubiAuthenticationError):
+            auth_service.rotate_key("akli")
+
+        auth_repo.rotate_keys.assert_not_called()
+
+    
+    def test_rotate_key_revokes_then_inserts(self):
+        # The old keys are revoked for that user id, and a new hash is inserted.
+        # The value returned is the plaintext key, and what was inserted is its
+        # SHA-256 hash.
+        # Look at what the repository calls do: are revoke and insert one
+        # transaction or two? What would a failure between them leave behind?
+        auth_repo = MagicMock(spec=AuthRepository)
+        auth_repo.get_password_hash.return_value = None
+        auth_repo.add_user.return_value = (1, datetime.now())
+
+        auth_service = AuthService(auth_repo)
+        _, first_key = auth_service.add_user("akli", "password123")
+
+        assert first_key.startswith("jubi_api_")
+
+        new_key = auth_service.rotate_key("akli")
+
+        auth_repo.rotate_keys.assert_called_once()
+
+        args = auth_repo.rotate_keys.call_args.args
+
+        assert args[1] != new_key 
+
+
+
+    def test_rotate_key_works_when_user_has_no_active_key(self):
+        # repo.revoke_api_keys returns None (nothing was active) -> rotate_key
+        # still inserts a new key and returns the plaintext. This is the
+        # recovery path for a user whose keys were all revoked.
+        auth_repo = MagicMock(spec=AuthRepository)
+        auth_repo.get_password_hash.return_value = None
+        auth_repo.add_user.return_value = (1, datetime.now())
+        auth_repo.revoke_api_keys.return_value = None
+
+
+        auth_service = AuthService(auth_repo)
+        auth_service.add_user("akli", "password")
+
+
+        new_key = auth_service.rotate_key("akli")
+        auth_repo.rotate_keys.assert_called_once()
+
+        assert new_key.startswith("jubi_api_")
+            
+
+
+
+    def test_get_user_by_api_key_looks_up_the_hash(self):
+        # The repository is asked for the SHA-256 of the key, never the raw key.
+        # Returns the user id the repository found.
+        auth_repo = MagicMock(spec=AuthRepository)
+        auth_repo.get_password_hash.return_value = None
+        auth_repo.add_user.return_value = (1, datetime.now())
+        
+        auth_service = AuthService(auth_repo)
+        _, api_key = auth_service.add_user("akli", "password")
+
+        auth_service.get_user_by_API_key(api_key)
+
+        args = auth_repo.get_user_by_api_key.call_args.args
+        
+        assert args[0] != api_key
+        assert not args[0].startswith("jubi_api_") 
+        
+
+    def test_get_user_by_api_key_unknown_raises(self):
+        # repo.get_user_by_api_key returns None -> JubiAuthenticationError.
+        auth_repo = MagicMock(spec=AuthRepository)
+        auth_repo.get_password_hash.return_value = None
+        auth_repo.add_user.return_value = (1, datetime.now())
+        auth_repo.get_user_by_api_key.return_value = None
+
+        auth_service = AuthService(auth_repo)
+        _, api_key = auth_service.add_user("akli", "password")
+
+
+        with pytest.raises(JubiAuthenticationError):
+            auth_service.get_user_by_API_key(api_key)
+
+

@@ -17,15 +17,14 @@ from jubi.api.core.services.resume_service import ResumeService
 from jubi.api.dependencies import (
     get_notification_service,
     get_resume_service,
-    get_user_id,
+    get_current_user,
 )
 from jubi.exceptions.exceptions import (
     NotificationError,
 )
 
 router = APIRouter(
-    prefix="/resume",
-    tags=["resume"],
+    prefix="/resume", tags=["resume"], dependencies=[Depends(get_current_user)]
 )
 
 
@@ -33,7 +32,7 @@ router = APIRouter(
 def upload_resume(
     resume: UploadFile,
     service: Annotated[ResumeService, Depends(get_resume_service)],
-    user_id: Annotated[int, Depends(get_user_id)],
+    user_id: Annotated[int, Depends(get_current_user)],
 ):
     if resume.size is None:
         raise HTTPException(
@@ -69,7 +68,7 @@ def upload_resume(
 @router.get("/")
 def get_resumes(
     service: Annotated[ResumeService, Depends(get_resume_service)],
-    user_id: Annotated[int, Depends(get_user_id)],
+    user_id: Annotated[int, Depends(get_current_user)],
 ):
     resumes = service.get_resumes(user_id)
     if not resumes:
@@ -84,7 +83,7 @@ def get_resume_analysis(
     request: ResumeAnalysisRequest,
     service: Annotated[ResumeService, Depends(get_resume_service)],
     notification: Annotated[NotificationService, Depends(get_notification_service)],
-    user_id: Annotated[int, Depends(get_user_id)],
+    user_id: Annotated[int, Depends(get_current_user)],
 ):
     most_recent = service.get_most_recent_resume(user_id).resume_id
     resume_id = request.resume_id if request.resume_id else most_recent

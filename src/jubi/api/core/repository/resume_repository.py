@@ -78,6 +78,7 @@ class ResumeRepository:
             if resume is None:
                 raise FileNotFoundError
             return resume
+
     def get_most_recent_resume(self, user_id):
         with self.db_conn.transaction(), self.db_conn.cursor() as cursor:
             cursor.execute(GET_RESUMES_BY_DATE, (user_id,))
@@ -85,4 +86,3 @@ class ResumeRepository:
             if resume is None:
                 raise FileNotFoundError
             return resume
-

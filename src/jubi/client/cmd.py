@@ -180,9 +180,7 @@ def analyze(job_file, resume_id):
                 "[ERROR] There are no resumes in Jubi to analyze"
             )
         elif res.status_code == 500:
-            raise click.ClickException(
-                "[ERROR] Something went wrong. Try again later."
-            )
+            raise click.ClickException("[ERROR] Something went wrong. Try again later.")
         else:
             raise click.ClickException(f"[ERROR] {_error_message(res)}")
     else:

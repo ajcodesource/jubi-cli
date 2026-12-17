@@ -1,6 +1,14 @@
-from datetime import UTC, datetime
+"""Auth wiring tests: real AuthRepository + real AuthService + real Postgres.
 
-import psycopg
+Only the whole flow lives here. The logic is tested in test_services.py
+(TestAuthService, mock repository) and the SQL in test_repositories.py
+(TestAuthRepository). Keep this file to a couple of tests.
+
+Needs: AuthRepository, AuthService, JubiAuthenticationError, and the
+`connection` fixture from conftest.py (it opens the connection the way the app does).
+"""
+
+
 import pytest
 
 from jubi.api.core.repository.auth_repository import AuthRepository
@@ -8,70 +16,32 @@ from jubi.api.core.services.auth_service import AuthService
 from jubi.exceptions.exceptions import JubiAuthenticationError
 
 
-# use_database comes from conftest.py
-class Test_Auth_Service:
-    def test_add_user(self, use_database):
-        with psycopg.connect(use_database) as conn:
-            username = "akliamrous"
-            password = "themostsecurepassword123"
-            before = datetime.now(UTC)
-            repo = AuthRepository(conn)
-            service = AuthService(repo)
-            ret = service.add_user(username, password)
-            after = datetime.now(UTC)
+class TestAuthFlow:
+    def test_new_users_key_authenticates(self, connection):
+        # service.add_user(...) -> take the plaintext key it returns ->
+        # service.get_user_by_API_key(key) returns that user's id.
+        # This proves the key is hashed the same way when it's stored and when
+        # it's looked up.
+        auth_repo = AuthRepository(connection)
+        auth_service = AuthService(auth_repo)
 
-            assert ret is not None
-            assert ret[0] >= before and ret[0] <= after
-            assert "jubi_api" in ret[1]
+        _, api_key = auth_service.add_user("akliamrous", "password")
 
-    def test_revoke_api_key(self, use_database):
-        with psycopg.connect(use_database) as conn:
-            username = "akliamrous"
-            password = "themostsecurepassword123"
-            repo = AuthRepository(conn)
-            service = AuthService(repo)
-            ret = service.add_user(username, password)
-            assert ret is not None
-            api_key = ret[1]
-            ret_revoke = service.revoke_API_key(username, password, api_key)
-            assert ret_revoke is not None
 
-    def test_authenticate_user(self, use_database):
-        with psycopg.connect(use_database) as conn:
-            username = "akliamrous"
-            password = "themostsecurepassword123"
-            repo = AuthRepository(conn)
-            service = AuthService(repo)
-            ret = service.add_user(username, password)
-            assert ret is not None
-            api_key = ret[1]
+        assert auth_service.get_user_by_API_key(api_key) == 1
 
-            res = service.authorize_user(username, password, api_key)
-            assert res is not None
 
-    def test_authenticate_bad_api_key(self, use_database):
-        with psycopg.connect(use_database) as conn:
-            username = "akliamrous"
-            password = "themostsecurepassword123"
-            repo = AuthRepository(conn)
-            service = AuthService(repo)
-            ret = service.add_user(username, password)
-            assert ret is not None
+    def test_rotate_key_replaces_old_key(self, connection):
+        # add_user -> rotate_key(username) -> the old key now raises
+        # JubiAuthenticationError, and the new key returns the user's id.
+        auth_repo = AuthRepository(connection)
+        auth_service = AuthService(auth_repo)
+        
+        _, api_key = auth_service.add_user("akliamrous", "password")
 
-            with pytest.raises(JubiAuthenticationError):
-                service.authorize_user(
-                    username, password, "jubi_api_fakeapikey123422499585xq0q010"
-                )
+        new_key = auth_service.rotate_key("akliamrous")
 
-    def test_authenticate_bad_password(self, use_database):
-        with psycopg.connect(use_database) as conn:
-            username = "akliamrous"
-            password = "themostsecurepassword123"
-            repo = AuthRepository(conn)
-            service = AuthService(repo)
-            ret = service.add_user(username, password)
-            assert ret is not None
-            api_key = ret[1]
+        with pytest.raises(JubiAuthenticationError):
+            auth_service.get_user_by_API_key(api_key)
 
-            with pytest.raises(JubiAuthenticationError):
-                service.authorize_user(username, "bad_password", api_key)
+        assert auth_service.get_user_by_API_key(new_key) == 1

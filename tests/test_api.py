@@ -28,7 +28,7 @@ from jubi.api.dependencies import (
     get_job_service,
     get_notification_service,
     get_resume_service,
-    get_user_id,
+    get_current_user,
 )
 from jubi.api.exception_handlers import SERVER_ERROR_DETAIL
 from jubi.exceptions.exceptions import JobRetrievalError, JobValidationError
@@ -75,7 +75,7 @@ def client(
     app.dependency_overrides[get_notification_service] = lambda: (
         fake_notification_service
     )
-    app.dependency_overrides[get_user_id] = lambda: fixed_user_id
+    app.dependency_overrides[get_current_user] = lambda: fixed_user_id
     yield TestClient(app)
     app.dependency_overrides.clear()
 

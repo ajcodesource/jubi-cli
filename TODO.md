@@ -126,17 +126,17 @@ Auth (Phase 5) changes every route. Put tests around the routes first so you can
     - [x] Today some routes raise `HTTPException(detail=...)` and others return `JSONResponse({"success": ..., "message": ...})`. Choose one.
     - [x] Register `app.exception_handler`s that map domain exceptions to status codes (`JobRetrievalError` to 500, `JobValidationError` to 400, and so on), so the routes can drop their `try/except` blocks.
     - [x] This also fixes the 400 from `POST /jobs/` that says "unexpected server error".
-- [ ] `GET /jobs/` returns a list of objects with a `job_id` field (use a `response_model`) instead of `[id, Job]` pairs. Update `jubi list` to match.
+- [x] `GET /jobs/` returns a list of objects with a `job_id` field (use a `response_model`) instead of `[id, Job]` pairs. Update `jubi list` to match.
 - [ ] Move history to `GET /jobs/{job_id}/history`. The controller also calls `/jobs/history/` with a trailing slash, which costs an extra 307 redirect.
-- [ ] `tests/test_api.py`, using `TestClient` and `app.dependency_overrides` to swap in fake services (no database)
-    - [ ] Every route: the success case and each error status it can return
-    - [ ] History: 200 with rows, and 404 for an unknown job
-- [ ] `tests/test_commands.py`, using click's `CliRunner`, with the `controller` functions monkeypatched to return fake responses
-    - [ ] Each command: the success output, the 404 output and the "server unreachable" output
-    - [ ] The output format of `jubi history`
-- [ ] Run `uv run ruff check --fix src tests`, and rename `Job.py`, `User.py` and `ResumeAnalysis.py` to snake_case
+- [x] `tests/test_api.py`, using `TestClient` and `app.dependency_overrides` to swap in fake services (no database)
+    - [x] Every route: the success case and each error status it can return
+    - [x] History: 200 with rows, and 404 for an unknown job
+- [x] `tests/test_commands.py`, using click's `CliRunner`, with the `controller` functions monkeypatched to return fake responses
+    - [x] Each command: the success output, the 404 output and the "server unreachable" output
+    - [x] The output format of `jubi history`
+- [x] Run `uv run ruff check --fix src tests`, and rename `Job.py`, `User.py` and `ResumeAnalysis.py` to snake_case
 - [ ] Move `fpdf2` to the `dev` dependency group (only the tests use it)
-- [ ] **CI:** a GitHub Actions workflow that runs `ruff` and `pytest` against a Postgres service container on every push
+- [x] **CI:** a GitHub Actions workflow that runs `ruff` and `pytest` against a Postgres service container on every push
 
 **Read first**
 - [FastAPI: Testing](https://fastapi.tiangolo.com/tutorial/testing/) and [Testing dependencies with overrides](https://fastapi.tiangolo.com/advanced/testing-dependencies/)
@@ -172,7 +172,7 @@ Once the API is on the internet, anyone who finds the URL can read your jobs and
 - [x] `client/auth_cmd.py:20`: raises `TypeError` on import, because plain `click.argument` has no `help=` parameter
 
 **Then build it.**
-- [ ] Hash passwords with argon2 (`argon2-cffi`) instead of SHA-256. Keep SHA-256 for API keys.
+- [x] Hash passwords with argon2 (`argon2-cffi`) instead of SHA-256. Keep SHA-256 for API keys.
 - [ ] Decide how accounts get created. Recommendation: no public sign-up route. A command you run on the server (for example `python -m jubi.admin create-user`) creates the user and prints the first key once. A public sign-up route would let strangers spend your Gemini quota.
 - [ ] A `get_current_user` dependency that reads the key from an `X-API-Key` header (`APIKeyHeader`) and returns the user, or 401
     - [ ] The same 401 for a missing, unknown or revoked key

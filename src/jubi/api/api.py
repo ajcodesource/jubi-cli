@@ -12,9 +12,6 @@ from jubi.api.exception_handlers import register_exception_handlers
 from jubi.api.routes.jobs_route import router as jobs_router
 from jubi.api.routes.resume_route import router as resume_router
 
-API_KEY_NAME = "X-API-Key"
-api_key_header = APIKeyHeader(name=API_KEY_NAME, auto_error=False)
-
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):

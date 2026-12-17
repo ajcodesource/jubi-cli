@@ -2,10 +2,8 @@ class JobWriteError(Exception):
     """Raised when a job cant be written"""
 
 
-
 class JobValidationError(Exception):
     """Raised when a job is formatted incorrectly"""
-
 
 
 class NotificationError(Exception):
@@ -28,15 +26,12 @@ class JobRetrievalError(Exception):
     """Raise when no job"""
 
 
-
 class JobDeletionError(Exception):
     """Raise when no job"""
 
 
-
 class JobUpdateError(Exception):
     """Raise when no job"""
-
 
 
 class JubiAuthenticationError(Exception):

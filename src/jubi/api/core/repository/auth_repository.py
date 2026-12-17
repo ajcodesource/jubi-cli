@@ -15,12 +15,6 @@ INSERT_USER = """
     RETURNING user_id
 """
 
-SELECT_USER_ID = """
-    SELECT user_id
-    FROM users
-    WHERE username = %s
-      AND password = %s
-"""
 
 SELECT_PASSWORD_HASH = """
     SELECT password
@@ -34,15 +28,12 @@ INSERT_API_KEY = """
     RETURNING created_on
 """
 
-SELECT_ACTIVE_API_KEY = """
-    SELECT api_keys.api_key, api_keys.revoked_on
-    FROM api_keys
-    INNER JOIN users ON api_keys.user_id = users.user_id
-    WHERE users.username = %s
-      AND users.password = %s
-      AND api_keys.revoked_on IS NULL
-    ORDER BY api_keys.created_on
+SELECT_USER_ID_BY_USERNAME = """
+    SELECT users.user_id
+    FROM users
+    WHERE username = %s
 """
+
 
 SELECT_USER_ID_BY_API_KEY = """
     SELECT users.user_id
@@ -52,10 +43,10 @@ SELECT_USER_ID_BY_API_KEY = """
       AND api_keys.revoked_on IS NULL
 """
 
-REVOKE_API_KEY = """
+REVOKE_API_KEYS = """
     UPDATE api_keys
     SET revoked_on = NOW()
-    WHERE api_key = %s
+    WHERE api_keys.user_id = %s
       AND revoked_on IS NULL
     RETURNING revoked_on
 """
@@ -107,45 +98,34 @@ class AuthRepository:
 
     def get_password_hash(self, username: str) -> str | None:
         with self._transaction() as cursor:
-            return _fetch_value(cursor, SELECT_PASSWORD_HASH, (username,))
+            res = _fetch_value(cursor, SELECT_PASSWORD_HASH, (username,))
+            return res
+
+    def get_user_id_by_username(self, username: str):
+        with self._transaction() as cursor:
+            return _fetch_value(cursor, SELECT_USER_ID_BY_USERNAME, (username,))
 
     # --- API keys ----------------------------------------------------------
-
-    def add_new_api_key(
-        self, username: str, passwd: str, api_key: str
-    ) -> tuple[int, datetime] | None:
-        """Revoke the user's active key and add a new one, in one transaction.
-
-        Returns (user_id, created_on), or None if the credentials match no
-        user or the user has no active key.
-        """
-        with self._transaction() as cursor:
-            user_id = _fetch_value(cursor, SELECT_USER_ID, (username, passwd))
-            if user_id is None:
-                return None
-
-            current_key = _fetch_value(
-                cursor, SELECT_ACTIVE_API_KEY, (username, passwd)
-            )
-            if current_key is None:
-                return None
-
-            cursor.execute(REVOKE_API_KEY, (current_key,))
-            created_on = _insert_api_key(cursor, user_id, api_key)
-            return (user_id, created_on)
-
-    def get_hashed_api_key(
-        self, username: str, passwd: str
-    ) -> tuple[str, datetime | None] | None:
-        """Return (api_key_hash, revoked_on) of the user's oldest active key."""
-        with self._transaction() as cursor:
-            return _fetch_one(cursor, SELECT_ACTIVE_API_KEY, (username, passwd))
 
     def get_user_by_api_key(self, api_key_hash: str) -> int | None:
         with self._transaction() as cursor:
             return _fetch_value(cursor, SELECT_USER_ID_BY_API_KEY, (api_key_hash,))
 
-    def revoke_api_key(self, hashed_api: str) -> datetime | None:
-        """Revoke an active key. Returns revoked_on, or None if no active key matched."""
+    def revoke_api_keys(self, user_id: int) -> datetime | None:
+        """Revoke the user's active key(s). Returns revoked_on, or None if none were active."""
         with self._transaction() as cursor:
-            return _fetch_value(cursor, REVOKE_API_KEY, (hashed_api,))
+            return _fetch_value(cursor, REVOKE_API_KEYS, (user_id,))
+
+    def insert_api_key_for_user_id(self, api_key_hash: str, user_id: int):
+        with self._transaction() as cursor:
+            return _insert_api_key(cursor, user_id, api_key_hash)
+
+    def rotate_keys(self, username: str, new_api_key_hash: str):
+        with self._transaction() as cursor:
+            user_id = _fetch_value(cursor, SELECT_USER_ID_BY_USERNAME, (username,))
+            _fetch_value(cursor, REVOKE_API_KEYS, (user_id,))
+
+            if user_id is None:
+                return None
+
+            return _insert_api_key(cursor, user_id, new_api_key_hash)

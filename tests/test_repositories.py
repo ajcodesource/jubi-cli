@@ -6,6 +6,7 @@ from fpdf import FPDF
 
 from jubi.api.core.repository.job_repository import JobRepository
 from jubi.api.core.repository.resume_repository import ResumeRepository
+from jubi.api.core.repository.auth_repository import AuthRepository
 
 
 def create_fake_resume() -> bytes:
@@ -276,3 +277,133 @@ class TestResumeRepository:
 
         assert repo.delete_resume(other_user_id, resume_id) is False
         assert len(repo.get_resumes(user_id)) == 1
+
+
+class TestAuthRepository:
+    """SQL only: a real AuthRepository on the test database, no AuthService.
+
+    Needs: AuthRepository, psycopg.errors.UniqueViolation, and the `connection`,
+    `user_id` and `other_user_id` fixtures. Pass hash strings straight to the
+    repository (e.g. "hash_a"): it doesn't care how they were made.
+    """
+
+    def test_add_user_creates_user_and_key(self, connection):
+        # add_user returns (user_id, created_on). Afterwards,
+        # get_user_by_api_key(<the key hash you passed>) returns that user_id.
+        auth_repo = AuthRepository(connection)
+        user_id, created_on = auth_repo.add_user("akliamrous", "password123", "hash_a")
+        assert user_id == 1
+        assert isinstance(created_on, datetime)
+
+        ret_user = auth_repo.get_user_by_api_key("hash_a")
+        assert ret_user is not None and ret_user == user_id
+
+    def test_add_user_duplicate_username_raises(self, connection):
+        # Same username twice -> psycopg.errors.UniqueViolation (the migration
+        # makes username UNIQUE). Also: no second key row was left behind.
+        auth_repo = AuthRepository(connection)
+
+        user_id, created_on = auth_repo.add_user("akliamrous", "password123", "hash_a")
+        assert user_id == 1
+        assert isinstance(created_on, datetime)
+        auth_repo.revoke_api_keys(1)
+        with pytest.raises(psycopg.errors.UniqueViolation):
+            auth_repo.add_user("akliamrous", "password1234", "hash_b")
+        assert auth_repo.revoke_api_keys(1) is None
+
+    def test_get_user_by_api_key_unknown_returns_none(self, connection):
+        auth_repo = AuthRepository(connection)
+        user_id, created_on = auth_repo.add_user("akliamrous", "password123", "hash_a")
+        assert user_id == 1
+        assert isinstance(created_on, datetime)
+
+        res = auth_repo.get_user_by_api_key("hash_idk_lol")
+        assert res is None
+
+    def test_revoked_key_no_longer_resolves(self, connection, user_id):
+        # insert_api_key_for_user_id, revoke_api_keys(user_id) ->
+        # get_user_by_api_key returns None.
+        auth_repo = AuthRepository(connection)
+        auth_repo.insert_api_key_for_user_id("hash_a", user_id)
+
+        auth_repo.revoke_api_keys(user_id)
+
+        assert auth_repo.get_user_by_api_key("hash_a") is None
+
+    def test_revoke_only_touches_that_users_keys(
+        self, connection, user_id, other_user_id
+    ):
+        # Both users have a key. Revoke user_id's keys -> other_user_id's key
+        # still resolves.
+        auth_repo = AuthRepository(connection)
+        auth_repo.insert_api_key_for_user_id("hash_a", user_id)
+        auth_repo.insert_api_key_for_user_id("hash_b", other_user_id)
+
+        auth_repo.revoke_api_keys(user_id)
+
+        assert auth_repo.get_user_by_api_key("hash_b") is not None
+        assert auth_repo.get_user_by_api_key("hash_a") is None
+
+    def test_rotate_keys_replaces_old_key(self, connection, user_id):
+        # `user_id` fixture creates the user "test_user". Give them an active key
+        # "hash_old", then rotate_keys("test_user", "hash_new").
+        # -> returns a datetime (created_on)
+        # -> get_user_by_api_key("hash_old") is None
+        # -> get_user_by_api_key("hash_new") == user_id
+        auth_repo = AuthRepository(connection)
+        auth_repo.insert_api_key_for_user_id("hash_old", user_id)
+
+        created_on = auth_repo.rotate_keys("test_user", "hash_new")
+
+        assert isinstance(created_on, datetime)
+
+        assert auth_repo.get_user_by_api_key("hash_old") is None
+        assert auth_repo.get_user_by_api_key("hash_new") == user_id
+
+
+    def test_rotate_keys_unknown_user_returns_none(self, connection):
+        # rotate_keys("nobody", "hash_new") -> None, and "hash_new" doesn't resolve.
+        auth_repo = AuthRepository(connection)
+        created_on = auth_repo.rotate_keys("nobody", "hash_new")
+        
+        assert created_on is None 
+        assert auth_repo.get_user_by_api_key("hash_new") is None
+
+
+    def test_rotate_keys_user_with_no_active_key(self, connection, user_id):
+        # The recovery case: the user exists but every key is revoked
+        # (insert one, revoke_api_keys(user_id)). rotate_keys must still give
+        # them a new key: "hash_new" resolves to user_id afterwards.
+        # Read rotate_keys closely before you run this. What does it do when
+        # the revoke step finds nothing?
+        auth_repo = AuthRepository(connection)
+        auth_repo.insert_api_key_for_user_id("hash_a", user_id)
+        auth_repo.revoke_api_keys(user_id)
+
+        created_on = auth_repo.rotate_keys("test_user", "hash_new")
+
+        assert isinstance(created_on, datetime)
+
+        assert auth_repo.get_user_by_api_key("hash_new") == user_id
+
+
+
+
+    def test_rotate_keys_leaves_other_users_alone(
+        self, connection, user_id, other_user_id
+    ):
+        # Both users have a key. Rotate "test_user" -> other_user's key still resolves.
+        auth_repo = AuthRepository(connection)
+        auth_repo.insert_api_key_for_user_id("hash_a", user_id)
+        auth_repo.insert_api_key_for_user_id("hash_b", other_user_id)
+
+        created_on = auth_repo.rotate_keys("test_user", "hash_new")
+        
+        assert isinstance(created_on, datetime)
+
+        assert auth_repo.get_user_by_api_key("hash_a") is None
+        assert auth_repo.get_user_by_api_key("hash_new") == user_id
+
+        assert auth_repo.get_user_by_api_key("hash_b") == other_user_id
+
+

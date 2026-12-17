@@ -5,12 +5,15 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from jubi.api.core.models.job import Job
 from jubi.api.core.services.job_service import JobService
 from jubi.api.core.services.notification_service import NotificationService
-from jubi.api.dependencies import get_job_service, get_notification_service
+from jubi.api.dependencies import (
+    get_current_user,
+    get_job_service,
+    get_notification_service,
+)
 from jubi.exceptions.exceptions import NotificationError
 
 router = APIRouter(
-    prefix="/jobs",
-    tags=["jobs"],
+    prefix="/jobs", tags=["jobs"], dependencies=[Depends(get_current_user)]
 )
 
 
