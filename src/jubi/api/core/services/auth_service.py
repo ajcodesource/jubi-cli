@@ -2,14 +2,13 @@ import hashlib
 import secrets
 from datetime import datetime
 
+from argon2 import PasswordHasher
+
 from jubi.api.core.repository.auth_repository import AuthRepository
 from jubi.exceptions.exceptions import (
     JubiAuthenticationError,
     UserAlreadyExistsError,
-    UserDoesntExistError,
 )
-from argon2 import PasswordHasher
-from argon2.exceptions import VerifyMismatchError
 
 
 class AuthService:

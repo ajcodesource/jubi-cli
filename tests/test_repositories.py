@@ -4,9 +4,9 @@ import psycopg
 import pytest
 from fpdf import FPDF
 
+from jubi.api.core.repository.auth_repository import AuthRepository
 from jubi.api.core.repository.job_repository import JobRepository
 from jubi.api.core.repository.resume_repository import ResumeRepository
-from jubi.api.core.repository.auth_repository import AuthRepository
 
 
 def create_fake_resume() -> bytes:

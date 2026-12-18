@@ -2,7 +2,7 @@
 
 **Finish line:** the API runs on AWS (EC2 + RDS) behind HTTPS, and the CLI on my laptop talks to it with an API key.
 
-**Not in this list:** the background worker. Gemini and Discord calls stay inside the request. This file has only what's left, cut down to what shipping needs. [TODO.md](TODO.md) still has the full plan, the reading lists and the interview questions.
+**The first five sections ship v1 without a background worker:** Gemini and Discord calls stay inside the request. Section 6 (a Go worker) comes after the deploy. This file has only what's left, cut down to what shipping needs. [TODO.md](TODO.md) still has the full plan, the reading lists and the interview questions.
 
 | Day | Work |
 |---|---|
@@ -72,20 +72,23 @@ Do the steps in order. Each one ends with something you can run.
     - `get_user_by_API_key(api_key)`: unchanged
 - [x] Delete `authorize_user`, `generate_new_user_key` and `revoke_API_key`, and the repository code only they use: `SELECT_USER_ID`, `SELECT_ACTIVE_API_KEY`, `add_new_api_key` and `get_hashed_api_key`. All of these look users up with `WHERE password = %s`, which can't work with argon2: its hashes are salted, so the same password hashes differently every time.
 - [x] The repository needs: look up a `user_id` by username, insert a key for a `user_id`, and revoke every active key for a `user_id`.
-- [ ] Update `tests/test_auth.py` to match: `add_user` returns a key that `get_user_by_API_key` accepts, the old key is rejected after `rotate_key`, and a duplicate username raises `UserAlreadyExistsError`.
+- [x] Update `tests/test_auth.py` to match: `add_user` returns a key that `get_user_by_API_key` accepts, the old key is rejected after `rotate_key`, and a duplicate username raises `UserAlreadyExistsError`.
 - [x] Users already in your dev database have SHA-256 hashes. Delete them and recreate them in step 4.
 
 ### Step 4: admin command
-- [ ] `src/jubi/admin.py` is a click group with two commands:
+- [x] `src/jubi/admin.py` is a click group with three commands:
+    - `migrate`: runs `MigrationsRunner` against `Settings.database`. This is the explicit, by-hand way to migrate. Use it on a fresh local database before the API has ever started.
     - `create-user`: prompts for a username and a password (hidden, asked twice) and prints the key once
     - `rotate-key USERNAME`: prints the new key once
-- [ ] It opens its own connection from `Settings.database`, runs `MigrationsRunner` (the API may not have started yet), and builds `AuthRepository` and `AuthService` directly. No FastAPI.
-- [ ] Add `jubi-admin = "jubi.admin:cli"` under `[project.scripts]`. On the server you'll run it as `docker compose exec api jubi-admin create-user`.
-- [ ] Delete `routes/auth_route.py`, the unused public sign-up route.
+- [x] `create-user` and `rotate-key` do **not** run migrations. In production the API container migrates when it starts, so you run them after `docker compose up -d`. If the tables are missing, catch the error and print "Run `jubi-admin migrate` first."
+- [x] Each command opens its own connection from `Settings.database` and builds `AuthRepository` and `AuthService` directly. No FastAPI, and no HTTP: it talks to Postgres.
+- [x] Remove the unused `from jubi.client import cmd` import from `admin.py`. The admin tool must not depend on client code.
+- [x] Add `jubi-admin = "jubi.admin:cli"` under `[project.scripts]`. On the server you'll run it as `docker compose exec api jubi-admin create-user`.
+- [x] Delete `routes/auth_route.py`, the unused public sign-up route.
 - **Run:** `uv run jubi-admin create-user`, then `curl` `/jobs/` with the printed key returns 200.
 
 ### Step 5: give jobs an owner
-- [ ] Wipe the jobs in your local database by hand: `TRUNCATE status_history, jobs;`. Production starts empty, so there's nothing to keep.
+- [x] Wipe the jobs in your local database by hand: `TRUNCATE status_history, jobs;`. Production starts empty, so there's nothing to keep.
 - [ ] Add migration `006`: `ALTER TABLE jobs ADD COLUMN user_id INT NOT NULL REFERENCES users(user_id)`, and make `resumes.user_id` `NOT NULL` too. It's one file, so it runs in one transaction.
 - [ ] In `job_repository.py`, every method takes `user_id`:
     - `INSERT` writes it
@@ -111,6 +114,17 @@ Do the steps in order. Each one ends with something you can run.
 - [ ] `test_repositories.py`: with two users, user B's job list doesn't include user A's jobs, and B's update and delete of A's job both return 0
 - [ ] `test_commands.py`: `Test_Login` (saves the config, and a 401 says to run `jubi login`)
 
+### Step 9: decouple the client from the server code
+Do this while you're rewriting `controller.py` in step 7. The goal is that `jubi` (the laptop CLI) imports nothing from `jubi.api`, and talks to the server only over HTTP.
+- [ ] `controller.postJob` sends a plain dict (`name`, `company`, `date_applied`, `status`) and no longer calls `Job.convert`. The server validates, and the CLI shows the 400 it gets back. This also covers the "server is the single source of truth" item in TODO.md's small fixes.
+- [ ] `cmd.list_jobs` parses the JSON as plain dicts and prints from them. The `--status` choices stay a constant in `cmd.py`, including the `oa` → `online assessment` mapping. Remove `Job` and `JobStatus` from the imports.
+- [ ] `controller.getAnalysis` builds its payload dict directly: `{"job_description": ..., "resume_id": ...}`. Remove the `ResumeAnalysisRequest` import.
+- [ ] Remove the `JobValidationError` imports from `cmd.py` and `controller.py`, along with the `except JobValidationError` in `add`.
+- [ ] A test in `test_commands.py` that guards the boundary. Run it in a fresh interpreter, so other tests' imports don't count:
+  `subprocess.run([sys.executable, "-c", "import sys, jubi.main; assert not any(m.startswith('jubi.api') for m in sys.modules)"], check=True)`
+- [ ] Update the `add` and `list` tests if their fake responses or expected output changed.
+- **Run:** `grep -rn "jubi.api\|jubi.exceptions" src/jubi/client src/jubi/main.py` finds nothing, and the new test passes.
+
 **Done when:**
 - With the API running locally, `jubi login` and every command work.
 - `curl` with no key gets 401 everywhere except `/` and `/health`.
@@ -120,6 +134,11 @@ Do the steps in order. Each one ends with something you can run.
 
 ## 3. Docker on your laptop (Thu)
 
+- [ ] **Split the dependencies in `pyproject.toml`** (do this first, because the Dockerfile depends on it)
+    - [ ] `dependencies` keeps only what the CLI needs: `requests`, `click`, `platformdirs` and `pyfiglet`. Check that `import jubi.main` still works in a clean environment, and drop `rich-click` if nothing imports it.
+    - [ ] `[project.optional-dependencies] server = [...]` gets everything else: `fastapi[standard]`, `psycopg[binary,pool]`, `pypdf`, `google-genai`, `argon2-cffi`, `pydantic-settings`, `python-multipart`, and so on. Check `uv sync --extra server` and `uv run pytest` still work.
+    - [ ] Move `fpdf2` to the `dev` dependency group (only the tests use it). Check that `python-dotenv` is still used, and remove it if not.
+    - [ ] On your laptop, `uv tool install .` now installs only the client packages. The Dockerfile uses `uv sync --extra server`.
 - [ ] A `Dockerfile`: multi-stage, built with uv. It runs the API with `fastapi run` or `uvicorn jubi.api.api:app --host 0.0.0.0 --port 8000`.
 - [ ] A `.dockerignore` that leaves out `.env`, `.venv`, `.git`, `scratch` and the caches
 - [ ] `docker-compose.yml` with `api` and a local `postgres`, using `env_file: .env`. Inside Compose, `DATABASE` points at the host `postgres`, not `localhost`.
@@ -236,17 +255,112 @@ laptop ──HTTPS──► Caddy :443 ──► api :8000 ──TLS──► RD
     - no password endpoint on the internet
     - 404 rather than 403 for other users' data
     - EC2 + RDS + Caddy, instead of a managed platform like App Runner or ECS
-- [ ] In `DESIGN.md`, "What I'd do next": the background worker (TODO.md Phase 6). Gemini runs inside the request today, so `analyze` blocks and a failure isn't retried. That makes a good interview talking point.
+- [ ] In `DESIGN.md`, "What I'd do next": the background worker (section 6, in Go). Gemini runs inside the request today, so `analyze` blocks and a failure isn't retried. That makes a good interview talking point.
 - [ ] 2–3 resume bullets
 - [ ] Decide whether to keep it running (and keep the budget alert) or tear it down with the 4e checklist
 
 ---
 
+## 6. Background worker in Go (after the deploy)
+
+**Start this only after section 5 is done.** Python v1 ships first, with `analyze` running inside the request. Then this phase moves it out. It's roughly a week of work, and it's the first time you'll write Go, so don't promise a date.
+
+**The idea:** the API writes a row to a `tasks` table and returns `202` with a task id. A separate Go process claims tasks with `FOR UPDATE SKIP LOCKED`, runs Gemini, posts the result to Discord, and records the outcome. The Python migrations still own the schema. **The `tasks` table is the only contract between the two programs.**
+
+```text
+jubi analyze ─► POST /resume/analyze ─► INSERT task (queued) ─► 202 {task_id}      (Python)
+
+worker (Go): claim ─► read resume_text from Postgres ─► Gemini ─► Discord ─► mark succeeded
+
+jubi task <id> ─► GET /tasks/{id} ─► status + result                               (Python)
+```
+
+**Scope (keep it small):** one task kind, `analyze_resume`. Gemini and the Discord post both happen inside that handler. The "job added" Discord message stays inline in `POST /jobs/`. The design questions (why a Postgres queue, why not `BackgroundTasks`, retries, at-least-once) are in [TODO.md](TODO.md) Phase 6a. Answer them in `DESIGN.md`.
+
+Do the steps in order. Each one ends with something you can run.
+
+### Step 1: the Python side (API, table, CLI)
+- [ ] Migration (next number): the `tasks` table. Columns you need: owner (`user_id`), `kind`, `payload` (`JSONB`), `status` with a `CHECK` (queued, running, succeeded, failed), `attempts`, `max_attempts`, `run_after`, `locked_at`, `last_error`, `result` (`JSONB`), created/updated timestamps. Add a partial index on `run_after WHERE status = 'queued'`.
+- [ ] `TaskRepository` with `enqueue` and `get(task_id, user_id)`. The worker does the claiming, so Python doesn't need `claim_next`.
+- [ ] `POST /resume/analyze` checks the resume belongs to the user, enqueues `{resume_id, job_description}`, and returns `202 {"task_id": ...}`. It no longer calls Gemini or Discord.
+- [ ] `GET /tasks/{task_id}` returns the status, plus the result or the error. Another user's task is a 404, like jobs.
+- [ ] Remove `notification_sent` from the analyze response and from the CLI. Delivery is the worker's job now.
+- [ ] CLI: `jubi analyze` prints the task id and polls `GET /tasks/{id}` until it finishes (with a timeout and a `--no-wait` flag). `jubi task <id>` shows one later.
+- [ ] Update the tests you wrote for analyze (API and CLI).
+- **Run:** `jubi analyze job.txt --no-wait` prints a task id, and the row sits in `tasks` as `queued`.
+
+### Step 2: the Go skeleton
+- [ ] `worker/` at the repo root: `go mod init`, then `cmd/worker/main.go` and `internal/{queue,handlers,llm,discord,config}`
+- [ ] `config` reads the env vars the Python app already uses (`DATABASE`, `GEMINI_API`, `WEBHOOK`) plus `POLL_INTERVAL` and `CONCURRENCY`. Fail at startup if one is missing, like `Settings` does.
+- [ ] Connect with `pgxpool`. `main` pings the database and logs "worker started".
+- **Run:** `go run ./cmd/worker` connects and logs.
+
+### Step 3: claim a task
+- [ ] `queue.Claim(ctx)`: one short transaction that selects the oldest runnable task with `FOR UPDATE SKIP LOCKED`, sets it to `running`, adds 1 to `attempts`, and sets `locked_at`. A task is runnable if it's `queued` and `run_after <= now()`, **or** it's `running` and `locked_at` is older than a timeout (the stuck-task rule). Return `nil` when the queue is empty.
+- [ ] `MarkSucceeded(id, result)` and `MarkFailed(id, err, retryAt)`.
+- [ ] **Test first** (a Go test against the test database): two goroutines call `Claim` at the same time and get *different* tasks.
+- **Run:** enqueue two tasks from Python. Your Go test passes.
+
+### Step 4: the handler
+- [ ] Read `resume_text` from the `resumes` table by `(user_id, resume_id)`. The Go worker doesn't parse PDFs.
+- [ ] `llm` package: call Gemini with the job description and resume text, with structured output matching `ResumeModelResponse` (`match_percent`, `apply`, `analysis`). Copy `prompt.md` into the worker and load it with `//go:embed`. Both copies must match, so note in `DESIGN.md` that they're duplicated.
+- [ ] `discord` package: POST the analysis to the webhook.
+- [ ] Put `llm` and `discord` behind small interfaces, so tests can pass fakes.
+- **Run:** with the API and one worker running, `jubi analyze job.txt` creates a task, and the Discord message arrives.
+
+### Step 5: concurrency and shutdown
+- [ ] Start `CONCURRENCY` goroutines, each looping: claim, run, record; sleep for `POLL_INTERVAL` when the queue is empty.
+- [ ] `signal.NotifyContext` for SIGTERM and SIGINT. On cancel, stop claiming, let in-flight tasks finish (a `sync.WaitGroup`), then exit. `docker stop` sends SIGKILL after 10 seconds, so keep the Gemini call's timeout under that, or set `stop_grace_period`.
+- [ ] A per-task `context.WithTimeout` around the Gemini call, so one hung request can't block a goroutine forever.
+- **Run:** enqueue 5 tasks with `CONCURRENCY=3` and watch the logs: 3 at a time. Send Ctrl-C mid-task and check that it finishes first.
+
+### Step 6: retries
+- [ ] Classify errors: **retry** Gemini 429 and 5xx, timeouts and network errors. **Fail at once** for a missing resume, bad input or a 4xx that isn't 429.
+- [ ] On a retryable error: `run_after = now() + backoff`, exponential with jitter. After `max_attempts`, set `failed` and keep `last_error`.
+- [ ] Log task id, attempt, outcome and duration for every run.
+- **Run:** point the worker at a bad Gemini key (permanent) and then at a closed port (retryable). Check the status, the attempts and the gaps in `tasks`.
+
+### Step 7: Go tests (the minimum)
+- [ ] Table-driven test for the backoff function (it grows, stays under a cap, and has jitter)
+- [ ] Table-driven test for the error classifier
+- [ ] A handler test with a fake `llm` and a fake Discord server (`httptest.NewServer`): success, and Gemini failing
+- [ ] The concurrent-claim test from step 3
+
+### Step 8: deploy
+- [ ] `worker/Dockerfile`: multi-stage, `CGO_ENABLED=0`, small final image
+- [ ] Add a `worker` service to both Compose files, with `restart: unless-stopped`, the same `env_file`, and a `stop_grace_period`. Build it on the instance, so it matches the CPU (ARM on `t4g`).
+- [ ] CI: add `go vet` and `go test ./...` against the Postgres service container
+- [ ] Reboot the instance. `analyze` should still work, and a task enqueued while the worker is down should finish once it's back up.
+
+### Step 9: write it up
+- [ ] `DESIGN.md`: why a Postgres queue, why Go for the worker, the `tasks` table as the contract, at-least-once and where a duplicate Discord message could come from, and the duplicated prompt
+- [ ] README: how to run the worker locally, and the diagram with the worker and the `tasks` table
+- [ ] Replace the "What I'd do next" note in `DESIGN.md` with what you built, and what's still missing
+
+**Read first**
+- [A Tour of Go](https://go.dev/tour/) (do it in a day, then stop) and [Effective Go](https://go.dev/doc/effective_go)
+- [Go by Example: Worker pools](https://gobyexample.com/worker-pools) and [signal.NotifyContext](https://pkg.go.dev/os/signal#NotifyContext)
+- [Go blog: Go Concurrency Patterns: Context](https://go.dev/blog/context)
+- [pgx](https://pkg.go.dev/github.com/jackc/pgx/v5) and [pgxpool](https://pkg.go.dev/github.com/jackc/pgx/v5/pgxpool)
+- [Google Gen AI SDK for Go](https://pkg.go.dev/google.golang.org/genai)
+- The Postgres queue reading in [TODO.md](TODO.md) Phase 6: `SKIP LOCKED`, Brandur on queues, and the AWS article on retries with jitter
+
+**Be able to answer**
+- Walk through what happens when two workers (or two goroutines) poll at the same moment.
+- Why does the claim need its own short transaction, separate from the Gemini call?
+- Why is this concurrency needed for I/O-bound work, and what would a Python worker have needed?
+- What does "at least once" mean here, and where could a duplicate come from?
+- What's the contract between the Python API and the Go worker, and what breaks if one side changes it?
+
+**Done when:** with the API and the worker running, `jubi analyze job.txt` returns a task id at once and shows the result later; killing the worker mid-task and restarting it still finishes the task; a task that keeps failing with a retryable error ends as `failed` after the attempt limit, with growing gaps; and `docker stop` on the worker lets the in-flight task finish.
+
+---
+
 ## Cut (later, or never)
 
-- The background worker (TODO.md Phase 6). Mention it in `DESIGN.md` instead.
+- Moving the "job added" Discord message to the queue (section 6 only moves `analyze`)
 - `GET /jobs/` with a `response_model` and `job_id`, and history at `/jobs/{job_id}/history`
-- snake_case model file names, and moving `fpdf2` to the dev group
+- Splitting the CLI and the server into two packages with a uv workspace (section 3's extras get you most of the benefit)
 - Key rotate and revoke routes, a password login route, and `jubi login` with a username and password
 - Deploying from GitHub Actions
 - The "Small fixes" list and Version 2 in TODO.md

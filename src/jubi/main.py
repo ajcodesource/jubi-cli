@@ -6,19 +6,13 @@ from jubi.client import cmd
 
 class JubiGroup(click.Group):
     def format_help(self, ctx, formatter):
-        click.echo(Figlet(font="banner").renderText("Jubi"))
+        click.echo(Figlet(font="3D-ASCII").renderText("Jubi"))
         super().format_help(ctx, formatter)
 
 
 @click.group(cls=JubiGroup)
 def cli():
     """Welcome to Jubi. A Job Tracker CLI made by Hackerdroid"""
-
-
-@cli.group()
-def auth():
-    pass
-
 
 cli.add_command(cmd.add)
 cli.add_command(cmd.list_jobs)

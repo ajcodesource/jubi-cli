@@ -1,10 +1,10 @@
 from datetime import UTC, date, datetime
 from unittest.mock import MagicMock
-from argon2 import PasswordHasher
-from argon2.exceptions import VerifyMismatchError
+
 import psycopg
 import pytest
 import requests as r
+from argon2 import PasswordHasher
 from fpdf import FPDF
 from google.genai import errors
 from psycopg.errors import DatabaseError

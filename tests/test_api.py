@@ -25,10 +25,10 @@ from jubi.api.core.services.job_service import JobService
 from jubi.api.core.services.notification_service import NotificationService
 from jubi.api.core.services.resume_service import ResumeService
 from jubi.api.dependencies import (
+    get_current_user,
     get_job_service,
     get_notification_service,
     get_resume_service,
-    get_current_user,
 )
 from jubi.api.exception_handlers import SERVER_ERROR_DETAIL
 from jubi.exceptions.exceptions import JobRetrievalError, JobValidationError

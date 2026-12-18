@@ -15,9 +15,9 @@ from jubi.api.core.models.resume_analysis import ResumeAnalysisRequest
 from jubi.api.core.services.notification_service import NotificationService
 from jubi.api.core.services.resume_service import ResumeService
 from jubi.api.dependencies import (
+    get_current_user,
     get_notification_service,
     get_resume_service,
-    get_current_user,
 )
 from jubi.exceptions.exceptions import (
     NotificationError,

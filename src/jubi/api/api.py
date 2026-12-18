@@ -2,7 +2,6 @@ from contextlib import asynccontextmanager
 
 import psycopg as postgres
 from fastapi import FastAPI, status
-from fastapi.security import APIKeyHeader
 from psycopg_pool import ConnectionPool
 from pydantic import ValidationError
 
