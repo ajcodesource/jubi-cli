@@ -15,7 +15,7 @@ class Notifications:
 
     def add_notif(self, job, company):
         payload = {
-            "content": f"A new job was added to Jubi! It's {job} @ {company}. Good Luck, Akli!",
+            "content": f"A new job was added to Jubi: {job} @ {company}. Good Luck!",
         }
         r.post(self.webhook, json=payload, timeout=10)
 

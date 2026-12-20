@@ -1,0 +1,2 @@
+ALTER TABLE jobs ADD COLUMN user_id INT NOT NULL REFERENCES users(user_id);
+ALTER TABLE resumes ALTER COLUMN user_id SET NOT NULL;

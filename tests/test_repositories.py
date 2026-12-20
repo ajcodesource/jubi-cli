@@ -106,7 +106,7 @@ class TestDatabase:
 
 
 class TestJobRepository:
-    def test_status_history_unknown_id_returns_empty_array(self, connection):
+    def test_status_history_unknown_id_returns_empty_array(self, connection, user_id):
         repo = JobRepository(connection)
 
         name, company, date_app, status = (
@@ -116,11 +116,11 @@ class TestJobRepository:
             "applied",
         )
 
-        repo.add_job(name, company, date_app, status)
+        repo.add_job(user_id, name, company, date_app, status)
 
-        assert repo.get_status_history(67) == []
+        assert repo.get_status_history(user_id, 67) == []
 
-    def test_status_history_rows_returned_oldest_first(self, connection):
+    def test_status_history_rows_returned_oldest_first(self, connection, user_id):
         repo = JobRepository(connection)
 
         name, company, date_app, status = (
@@ -130,16 +130,16 @@ class TestJobRepository:
             "applied",
         )
 
-        repo.add_job(name, company, date_app, status)
-        repo.update_job_status(1, "rejected", datetime(2026, 12, 2))
-        status_history = repo.get_status_history(1)
+        repo.add_job(user_id, name, company, date_app, status)
+        repo.update_job_status(user_id, 1, "rejected", datetime(2026, 12, 2))
+        status_history = repo.get_status_history(user_id, 1)
         print(status_history)
         _, _, _, _, date_change_1 = status_history[0]
         _, _, _, _, date_change_2 = status_history[1]
 
         assert date_change_1 < date_change_2
 
-    def test_status_history_add_job_adds_empty_prev(self, connection):
+    def test_status_history_add_job_adds_empty_prev(self, connection, user_id):
         repo = JobRepository(connection)
 
         name, company, date_app, status = (
@@ -148,14 +148,14 @@ class TestJobRepository:
             datetime(2026, 12, 1),
             "applied",
         )
-        repo.add_job(name, company, date_app, status)
-        status_history_egg = repo.get_status_history(1)[0]
+        repo.add_job(user_id, name, company, date_app, status)
+        status_history_egg = repo.get_status_history(user_id, 1)[0]
         _, egg_company, prev, _, _ = status_history_egg
 
         assert "Eggman Empire, Inc." == egg_company
         assert prev == ""
 
-    def test_status_history_update_job_adds_correct_status(self, connection):
+    def test_status_history_update_job_adds_correct_status(self, connection, user_id):
         repo = JobRepository(connection)
 
         name, company, date_app, status = (
@@ -164,14 +164,69 @@ class TestJobRepository:
             datetime(2026, 12, 1),
             "applied",
         )
-        repo.add_job(name, company, date_app, status)
-        repo.update_job_status(1, "rejected", datetime(2026, 12, 2))
-        status_history = repo.get_status_history(1)[1]
+        repo.add_job(user_id, name, company, date_app, status)
+        repo.update_job_status(user_id, 1, "rejected", datetime(2026, 12, 2))
+        status_history = repo.get_status_history(user_id, 1)[1]
         _, egg_company, prev, new_stat, _ = status_history
 
         assert "Eggman Empire, Inc." == egg_company
         assert prev == "applied"
         assert new_stat == "rejected"
+
+
+class TestJobOwnership:
+    """User A owns a job. User B can't see, update or delete it."""
+
+    @pytest.fixture
+    def repo(self, connection) -> JobRepository:
+        return JobRepository(connection)
+
+    @pytest.fixture
+    def job_a(self, repo, user_id) -> int:
+        return repo.add_job(
+            user_id, "Software Engineer", "Acme", datetime(2026, 12, 1), "applied"
+        )
+
+    def test_list_excludes_other_users_jobs(
+        self, repo, user_id, other_user_id, job_a
+    ):
+        job_b = repo.add_job(
+            other_user_id, "Data Engineer", "Globex", datetime(2026, 12, 2), "applied"
+        )
+
+        b_ids = [row[0] for row in repo.list_all_jobs(other_user_id, [])]
+        a_ids = [row[0] for row in repo.list_all_jobs(user_id, [])]
+
+        assert b_ids == [job_b]
+        assert a_ids == [job_a]
+
+    def test_list_with_filter_excludes_other_users_jobs(
+        self, repo, other_user_id, job_a
+    ):
+        assert repo.list_all_jobs(other_user_id, ["applied"]) == []
+
+    def test_update_other_users_job_returns_0(
+        self, repo, user_id, other_user_id, job_a
+    ):
+        assert repo.update_job_status(other_user_id, job_a, "rejected") == 0
+
+        # A's job and its history are untouched
+        assert repo.list_all_jobs(user_id, [])[0][4] == "applied"
+        assert len(repo.get_status_history(user_id, job_a)) == 1
+
+    def test_delete_other_users_job_returns_0(
+        self, repo, user_id, other_user_id, job_a
+    ):
+        assert repo.delete_job(other_user_id, job_a) == 0
+
+        # A's job and its history are still there
+        assert [row[0] for row in repo.list_all_jobs(user_id, [])] == [job_a]
+        assert len(repo.get_status_history(user_id, job_a)) == 1
+
+    def test_history_of_other_users_job_is_empty(
+        self, repo, other_user_id, job_a
+    ):
+        assert repo.get_status_history(other_user_id, job_a) == []
 
 
 class TestResumeRepository:
@@ -360,15 +415,13 @@ class TestAuthRepository:
         assert auth_repo.get_user_by_api_key("hash_old") is None
         assert auth_repo.get_user_by_api_key("hash_new") == user_id
 
-
     def test_rotate_keys_unknown_user_returns_none(self, connection):
         # rotate_keys("nobody", "hash_new") -> None, and "hash_new" doesn't resolve.
         auth_repo = AuthRepository(connection)
         created_on = auth_repo.rotate_keys("nobody", "hash_new")
-        
-        assert created_on is None 
-        assert auth_repo.get_user_by_api_key("hash_new") is None
 
+        assert created_on is None
+        assert auth_repo.get_user_by_api_key("hash_new") is None
 
     def test_rotate_keys_user_with_no_active_key(self, connection, user_id):
         # The recovery case: the user exists but every key is revoked
@@ -386,9 +439,6 @@ class TestAuthRepository:
 
         assert auth_repo.get_user_by_api_key("hash_new") == user_id
 
-
-
-
     def test_rotate_keys_leaves_other_users_alone(
         self, connection, user_id, other_user_id
     ):
@@ -398,12 +448,10 @@ class TestAuthRepository:
         auth_repo.insert_api_key_for_user_id("hash_b", other_user_id)
 
         created_on = auth_repo.rotate_keys("test_user", "hash_new")
-        
+
         assert isinstance(created_on, datetime)
 
         assert auth_repo.get_user_by_api_key("hash_a") is None
         assert auth_repo.get_user_by_api_key("hash_new") == user_id
 
         assert auth_repo.get_user_by_api_key("hash_b") == other_user_id
-
-

@@ -18,8 +18,11 @@ router = APIRouter(
 
 
 @router.get("/")
-def jobs(service: Annotated[JobService, Depends(get_job_service)]):
-    result = service.get_all_jobs([])
+def jobs(
+    service: Annotated[JobService, Depends(get_job_service)],
+    user_id: Annotated[int, Depends(get_current_user)],
+):
+    result = service.get_all_jobs(user_id, [])
     return [
         (
             row[0],
@@ -31,9 +34,11 @@ def jobs(service: Annotated[JobService, Depends(get_job_service)]):
 
 @router.get("/history")
 def status_history(
-    job_id: int, service: Annotated[JobService, Depends(get_job_service)]
+    job_id: int,
+    service: Annotated[JobService, Depends(get_job_service)],
+    user_id: Annotated[int, Depends(get_current_user)],
 ):
-    rows = service.get_status_history(job_id)
+    rows = service.get_status_history(user_id, job_id)
     if not rows:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Job not found"
@@ -52,8 +57,9 @@ def add_job(
     job: Job,
     service: Annotated[JobService, Depends(get_job_service)],
     notification: Annotated[NotificationService, Depends(get_notification_service)],
+    user_id: Annotated[int, Depends(get_current_user)],
 ):
-    service.add_job(job.name, job.company, job.date_applied, job.status)
+    service.add_job(user_id, job.name, job.company, job.date_applied, job.status)
 
     notified = True
     try:
@@ -70,8 +76,12 @@ def add_job(
 
 
 @router.delete("/", status_code=status.HTTP_200_OK)
-def delete_job(job_id: int, service: Annotated[JobService, Depends(get_job_service)]):
-    if service.delete_job_from_db(job_id) == 0:
+def delete_job(
+    job_id: int,
+    service: Annotated[JobService, Depends(get_job_service)],
+    user_id: Annotated[int, Depends(get_current_user)],
+):
+    if service.delete_job_from_db(user_id, job_id) == 0:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Job not found"
         )
@@ -83,8 +93,9 @@ def update_job_status(
     job_id: int,
     new_status: str,
     service: Annotated[JobService, Depends(get_job_service)],
+    user_id: Annotated[int, Depends(get_current_user)],
 ):
-    if service.update_status(job_id, new_status) == 0:
+    if service.update_status(user_id, job_id, new_status) == 0:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Job not found"
         )

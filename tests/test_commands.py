@@ -11,6 +11,9 @@ Setup notes:
   If the exit code surprises you, print result.exception.
 """
 
+import json
+import subprocess
+import sys
 from datetime import datetime
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -18,15 +21,15 @@ from unittest.mock import MagicMock
 import pytest
 from click.testing import CliRunner
 from fpdf import FPDF
-from requests import ConnectionError
+from requests import RequestException
 
-from jubi.api.core.models.job import JobStatus
-from jubi.client import controller
+from jubi.client import cmd, config, controller
 from jubi.main import cli
 
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
+
 
 
 @pytest.fixture
@@ -64,7 +67,7 @@ def make_response():
 @pytest.fixture
 def patch_controller(monkeypatch):
     # Helper: patch_controller("getJobs", returns=resp) or
-    # patch_controller("getJobs", raises=ConnectionError()).
+    # patch_controller("getJobs", raises=RequestException()).
     def _patch_controller(name, returns=None, raises=None):
         fake = MagicMock(return_value=returns, side_effect=raises)
         monkeypatch.setattr(controller, name, fake)
@@ -105,30 +108,30 @@ class Test_Jobs:
         fake_response = make_response(
             201,
             [
-                (
+                [
                     1,
                     {
                         "name": "Robotics Engineer",
                         "company": "Eggman Empire",
-                        "date_applied": datetime(2026, 1, 2),
-                        "status": JobStatus.APPLIED,
+                        "date_applied": "2026-01-02T00:00:00",
+                        "status": "applied",
                     },
-                ),
-                (
+                ],
+                [
                     2,
                     {
                         "name": "Biochemist",
                         "company": "Umbrella Corporation",
-                        "date_applied": datetime(2026, 1, 2),
-                        "status": JobStatus.APPLIED,
+                        "date_applied": "2026-01-02T00:00:00",
+                        "status": "online assessment",
                     },
-                ),
+                ],
             ],
         )
         expected = (
             "----Applications-----\n"
             "(1) Robotics Engineer at Eggman Empire. Applied on: 2026-01-02 Status: applied.\n"
-            "(2) Biochemist at Umbrella Corporation. Applied on: 2026-01-02 Status: applied.\n"
+            "(2) Biochemist at Umbrella Corporation. Applied on: 2026-01-02 Status: online assessment.\n"
         )
         patch_controller("getJobs", returns=fake_response)
         res = runner.invoke(
@@ -137,6 +140,32 @@ class Test_Jobs:
         )
         assert res.exit_code == 0
         assert res.stdout == expected
+
+        # --status oa maps to the server's "online assessment"
+        res = runner.invoke(cli, ["list", "--status", "oa"])
+        assert res.exit_code == 0
+        assert res.stdout == (
+            "----Applications-----\n"
+            "(2) Biochemist at Umbrella Corporation. Applied on: 2026-01-02 Status: online assessment.\n"
+        )
+
+    def test_post_job_sends_plain_json(self, monkeypatch):
+        # postJob sends a dict the server's Job model accepts: date_applied as ISO 8601
+        fake_request = MagicMock()
+        monkeypatch.setattr(controller, "_request", fake_request)
+
+        controller.postJob("SWE", "Acme", datetime(2026, 1, 2), "applied")
+
+        fake_request.assert_called_once_with(
+            "POST",
+            "/jobs/",
+            json={
+                "name": "SWE",
+                "company": "Acme",
+                "date_applied": "2026-01-02T00:00:00",
+                "status": "applied",
+            },
+        )
 
     def test_history_output(self, runner, patch_controller, make_response):
         # Three entries -> exactly:
@@ -162,17 +191,17 @@ class Test_Jobs:
                     {
                         "date_change": datetime(2026, 1, 2).date(),
                         "prev": "",
-                        "new": JobStatus.APPLIED,
+                        "new": "applied",
                     },
                     {
                         "date_change": datetime(2026, 1, 9).date(),
-                        "prev": JobStatus.APPLIED,
-                        "new": JobStatus.INTERVIEW,
+                        "prev": "applied",
+                        "new": "interview",
                     },
                     {
                         "date_change": datetime(2026, 1, 20).date(),
-                        "prev": JobStatus.INTERVIEW,
-                        "new": JobStatus.OFFER,
+                        "prev": "interview",
+                        "new": "offer",
                     },
                 ],
             },
@@ -209,13 +238,13 @@ class Test_Jobs:
         assert res.output == expected
 
     def test_server_unreachable(self, runner, patch_controller):
-        # getJobs raises ConnectionError -> exit 1 with the "Could not connect"
+        # getJobs raises RequestException -> exit 1 with the "Could not connect"
         # message. Every command handles this the same way, so one test is enough.
         # Goes to stderr again. SERVER_UNREACHABLE already contains "[ERROR]".
         expected = (
             "Error: [ERROR] Could not connect to the server. Please try again later.\n"
         )
-        patch_controller("getJobs", raises=ConnectionError)
+        patch_controller("getJobs", raises=RequestException)
         res = runner.invoke(cli, ["list"])
         assert res.exit_code == 1
         assert res.output == expected
@@ -307,14 +336,53 @@ class Test_Resume:
 
 
 class Test_Login:
-    def test_login_saves_config(self, runner, monkeypatch, tmp_path):
+    def test_login_saves_config(self, runner, monkeypatch, tmp_path, make_response):
         # Point the config path at tmp_path, run `login` with input=URL + key.
         # The config file has both values and its permissions are 0o600.
-        pytest.skip("TODO")
 
-    def test_401_says_run_login(self, runner, patch_controller, make_response):
+
+        monkeypatch.setattr(cmd.requests, "get", lambda *a, **kw: make_response(200, []))
+        monkeypatch.setattr(config, "config_file", lambda: tmp_path / "config.json")
+        monkeypatch.delenv("JUBI_API_URL", raising=False)
+        monkeypatch.delenv("JUBI_API_KEY", raising=False)
+        url = "http://127.0.0.1:8000"
+        key = "jubi_api_key_5urus8ei39u5u5"
+        res = runner.invoke(cli, ["login"], input=f"{url}\n{key}\n")
+        
+        cfg = json.loads((tmp_path / "config.json").read_text())
+        assert res.exit_code == 0
+        assert res.stderr == ""
+        assert cfg.get("api_key") == key
+        assert cfg.get("api_url") == url
+        assert (tmp_path / "config.json").stat().st_mode & 0o777 == 0o600
+
+    def test_401_says_run_login(self, runner, patch_controller, make_response, monkeypatch):
         # Any command getting a 401 -> exit 1, output mentions `jubi login`.
         # This is the message planned in TODO_SHIP step 7. Match it to whatever
         # you actually write. Goes to stderr.
         # expected = "Error: Your API key was rejected. Run `jubi login`.\n"
-        pytest.skip("TODO")
+        fake_response = make_response(401, {})
+                    
+        patch_controller("getJobs", returns=fake_response)
+        res = runner.invoke(cli,["list"])
+        assert res.exit_code == 1
+        assert "Run `jubi login`" in res.stderr
+
+
+        
+
+
+# ---------------------------------------------------------------------------
+# Client/server boundary (TODO_SHIP section 2, step 9)
+# ---------------------------------------------------------------------------
+
+
+def test_client_imports_no_server_code():
+    # A fresh interpreter, so modules imported by other tests don't count.
+    code = (
+        "import sys, jubi.main; "
+        "leaked = [m for m in sys.modules "
+        "if m.startswith(('jubi.api', 'jubi.exceptions'))]; "
+        "assert not leaked, leaked"
+    )
+    subprocess.run([sys.executable, "-c", code], check=True)

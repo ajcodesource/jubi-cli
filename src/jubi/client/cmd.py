@@ -2,13 +2,35 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import click
-from requests import ConnectionError, Response
+import requests
+from requests import RequestException, RequestException, Response
 
-from jubi.api.core.models.job import Job, JobStatus
-from jubi.client import controller
-from jubi.exceptions.exceptions import JobValidationError
+from jubi.client import config, controller
 
 SERVER_UNREACHABLE = "[ERROR] Could not connect to the server. Please try again later."
+
+# The server's JobStatus values, plus a short alias the CLI accepts.
+STATUS_CHOICES = [
+    "applied",
+    "rejected",
+    "interview",
+    "ghosted",
+    "withdrawn",
+    "oa",
+    "offer",
+]
+STATUS_ALIASES = {"oa": "online assessment"}
+
+
+def _normalize_status(status: str) -> str:
+    return STATUS_ALIASES.get(status.lower(), status.lower())
+
+def _check(res: Response) -> None:
+    """Exit with a hint to log in again if the API rejected our key."""
+    if res.status_code == 401:
+        raise click.ClickException(
+            "Your API key was rejected. Run `jubi login`."
+        )
 
 
 def _error_message(res: Response) -> str:
@@ -17,9 +39,13 @@ def _error_message(res: Response) -> str:
         body = res.json()
     except ValueError:
         return res.text or res.reason
-    if isinstance(body, dict):
-        return str(body.get("message") or body.get("detail") or res.reason)
-    return res.reason
+    if not isinstance(body, dict):
+        return res.reason
+    detail = body.get("message") or body.get("detail")
+    # FastAPI's 422 puts a list of validation errors in "detail"
+    if isinstance(detail, list) and detail and isinstance(detail[0], dict):
+        return str(detail[0].get("msg", res.reason))
+    return str(detail or res.reason)
 
 
 @click.command(name="add", help="Add a new job to be tracked by Jubi")
@@ -36,7 +62,7 @@ def _error_message(res: Response) -> str:
     "--status",
     "-s",
     prompt="Enter the application status. Default:",
-    default=f"{JobStatus.APPLIED}",
+    default="applied",
 )
 def add(name, company, date, status):
     if name is None:
@@ -45,12 +71,11 @@ def add(name, company, date, status):
         company = click.prompt("Enter the company name")
 
     try:
-        res = controller.postJob(name, company, date, status)
-    except JobValidationError as e:
-        raise click.ClickException(f"[ERROR] Invalid job data: {e}")
-    except ConnectionError:
+        res = controller.postJob(name, company, date, _normalize_status(status))
+    except RequestException:
         raise click.ClickException(SERVER_UNREACHABLE)
 
+    _check(res)
     if not res.ok:
         raise click.ClickException(f"[ERROR] {_error_message(res)}")
 
@@ -63,26 +88,28 @@ def add(name, company, date, status):
 @click.option(
     "--status",
     "-s",
-    type=click.Choice(
-        ["rejected", "applied", "interview", "ghosted", "withdrawn", "oa", "offer"],
-        case_sensitive=False,
-    ),
+    type=click.Choice(STATUS_CHOICES, case_sensitive=False),
     multiple=True,
     help="Filter by Status",
 )
 def list_jobs(status: tuple):
     try:
         res = controller.getJobs()
-    except ConnectionError:
+    except RequestException:
         raise click.ClickException(SERVER_UNREACHABLE)
+
+    _check(res)
 
     if not res.ok:
         raise click.ClickException(f"[ERROR] {_error_message(res)}")
 
     # GET /jobs/ has no status filter, so filtering happens client-side
-    wanted = {"online assessment" if s == "oa" else s for s in status}
-    jobs = [(job_id, Job.model_validate(data)) for job_id, data in res.json()]
-    jobs = [(job_id, job) for job_id, job in jobs if not wanted or job.status in wanted]
+    wanted = {_normalize_status(s) for s in status}
+    jobs = [
+        (job_id, job)
+        for job_id, job in res.json()
+        if not wanted or job["status"] in wanted
+    ]
 
     if not jobs:
         click.echo("No applications found")
@@ -90,9 +117,10 @@ def list_jobs(status: tuple):
 
     click.echo("----Applications-----")
     for job_id, job in jobs:
+        applied_on = datetime.fromisoformat(job["date_applied"]).date()
         click.echo(
-            f"({job_id}) {job.name} at {job.company}. "
-            f"Applied on: {job.date_applied.date()} Status: {job.status}."
+            f"({job_id}) {job['name']} at {job['company']}. "
+            f"Applied on: {applied_on} Status: {job['status']}."
         )
 
 
@@ -101,8 +129,10 @@ def list_jobs(status: tuple):
 def history(job_id):
     try:
         res = controller.getStatusHistory(job_id)
-    except ConnectionError:
+    except RequestException:
         raise click.ClickException(SERVER_UNREACHABLE)
+
+    _check(res)
 
     if res.status_code == 404:
         raise click.ClickException(f"Job #{job_id} was not found in the tracker")
@@ -128,11 +158,12 @@ def delete(job_id):
     click.confirm("Are you sure you want to delete this job?", abort=True)
     try:
         res = controller.deleteJob(job_id)
-    except ConnectionError:
+    except RequestException:
         raise click.ClickException(SERVER_UNREACHABLE)
 
+    _check(res)
     if res.status_code == 404:
-        click.echo(f"Job #{job_id} was not found in the tracker")
+        raise click.ClickException(f"Job #{job_id} was not found in the tracker")
     elif not res.ok:
         raise click.ClickException(
             f"[ERROR] Could not delete Job #{job_id}: {_error_message(res)}"
@@ -147,11 +178,12 @@ def delete(job_id):
 def update(job_id, status):
     try:
         res = controller.updateJob(job_id, status)
-    except ConnectionError:
+    except RequestException:
         raise click.ClickException(SERVER_UNREACHABLE)
 
+    _check(res)
     if res.status_code == 404:
-        click.echo(f"Job #{job_id} was not found in the tracker")
+        raise click.ClickException(f"Job #{job_id} was not found in the tracker")
     elif res.status_code == 400:
         raise click.ClickException(f"[ERROR] '{status}' is not a valid status")
     elif not res.ok:
@@ -171,9 +203,10 @@ def analyze(job_file, resume_id):
     try:
         click.echo(f"Generating your analysis for {Path(job_file).name}")
         res = controller.getAnalysis(resume_id, job_file)
-    except ConnectionError:
+    except RequestException:
         raise click.ClickException(SERVER_UNREACHABLE)
 
+    _check(res)
     if not res.ok:
         if res.status_code == 404:
             raise click.ClickException(
@@ -201,9 +234,10 @@ def analyze(job_file, resume_id):
 def upload(resume_file):
     try:
         res = controller.uploadResume(resume_file)
-    except ConnectionError:
+    except RequestException:
         raise click.ClickException(SERVER_UNREACHABLE)
 
+    _check(res)
     if not res.ok:
         raise click.ClickException(f"[ERROR] {_error_message(res)}")
     else:
@@ -214,9 +248,11 @@ def upload(resume_file):
 def resumes():
     try:
         res = controller.getResumes()
-    except ConnectionError:
+    except RequestException:
         raise click.ClickException(SERVER_UNREACHABLE)
 
+    _check(res)
+    
     if res.status_code == 404:
         raise click.ClickException("No resumes were found")
 
@@ -230,3 +266,25 @@ def resumes():
             click.echo(
                 f"({resume['resume_id']}) {resume['file_name']} {resume['upload_date']}"
             )
+
+@click.command(name="login", help="Save the API URL and your API key")
+def login():
+    current = config.load()
+    url = click.prompt("Please enter Jubi URL", default=current["api_url"])
+    key = click.prompt("Plesse enter your API key (Contact an admin to grant you one)", hide_input=True, default=current["api_key"] )
+    
+
+    try:
+        res = requests.get(f"{url}/jobs/", headers={"X-API-Key": key}, timeout=10)
+        
+        if res.status_code == 401:
+            raise click.ClickException("The API key was rejected.")
+
+        if not res.ok:
+            raise click.ClickException(_error_message(res))
+        else:
+            click.echo("Logged in.")
+            config.save(url.rstrip("/"), key)
+
+    except requests.RequestException:
+        raise click.ClickException(SERVER_UNREACHABLE)

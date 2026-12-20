@@ -1,6 +1,5 @@
 import click
 from pyfiglet import Figlet
-
 from jubi.client import cmd
 
 
@@ -12,7 +11,8 @@ class JubiGroup(click.Group):
 
 @click.group(cls=JubiGroup)
 def cli():
-    """Welcome to Jubi. A Job Tracker CLI made by Hackerdroid"""
+    """Welcome to Jubi. A job tracker CLI made by Akli Amrous"""
+
 
 cli.add_command(cmd.add)
 cli.add_command(cmd.list_jobs)
@@ -22,3 +22,4 @@ cli.add_command(cmd.analyze)
 cli.add_command(cmd.upload)
 cli.add_command(cmd.history)
 cli.add_command(cmd.resumes)
+cli.add_command(cmd.login)

@@ -74,57 +74,65 @@ class TestResumeService_LLM:
 
 
 class TestAddJob:
-    def test_add_bad_job(self, connection):
+    def test_add_bad_job(self, connection, user_id):
         with pytest.raises(JobValidationError):
             repo = job_repository.JobRepository(connection)
             job_service = JobService(repo)
             job_service.add_job(
-                "Software Engineer", "Meta", date(2026, 11, 11), "labubu"
+                user_id, "Software Engineer", "Meta", date(2026, 11, 11), "labubu"
             )
-            job_service.add_job("Software Engineer", "Meta", "cool date", "labubu")
+            job_service.add_job(
+                user_id, "Software Engineer", "Meta", "cool date", "labubu"
+            )
 
     def test_add_job_returns_id_on_success(self):
         fake_repo = MagicMock()
         fake_repo.add_job.return_value = 1
         job_service = JobService(fake_repo)
         id_job = job_service.add_job(
-            "Software Engineer", "Meta", date(2026, 11, 11), "applied"
+            1, "Software Engineer", "Meta", date(2026, 11, 11), "applied"
         )
         assert id_job == 1
 
 
 class TestListAllJobs:
-    def test_list_jobs(self, connection):
+    def test_list_jobs(self, connection, user_id):
         # call job_service.get_all_jobs and get the rows returned
         # There should only be one job
         repo = job_repository.JobRepository(connection)
         job_service = JobService(repo)
-        job_service.add_job("Software Engineer", "Meta", date(2026, 11, 11), "applied")
-        rows = job_service.get_all_jobs([])
+        job_service.add_job(
+            user_id, "Software Engineer", "Meta", date(2026, 11, 11), "applied"
+        )
+        rows = job_service.get_all_jobs(user_id, [])
         assert len(rows) == 1
         assert [[row[1], row[2], row[3], row[4]] for row in rows] == [
             ["Software Engineer", "Meta", date(2026, 11, 11), "applied"]
         ]
 
-    def test_list_jobs_with_status(self, connection):
+    def test_list_jobs_with_status(self, connection, user_id):
         # call job_service.get_all_jobs with bad status
         # check if only one job
         repo = job_repository.JobRepository(connection)
         job_service = JobService(repo)
-        job_service.add_job("Software Engineer", "Meta", date(2026, 11, 11), "applied")
-        rows = job_service.get_all_jobs(["oa"])
+        job_service.add_job(
+            user_id, "Software Engineer", "Meta", date(2026, 11, 11), "applied"
+        )
+        rows = job_service.get_all_jobs(user_id, ["oa"])
         assert len(rows) == 0
 
-    def test_list_jobs_with_bad_status_input(self, connection):
+    def test_list_jobs_with_bad_status_input(self, connection, user_id):
         repo = job_repository.JobRepository(connection)
         job_service = JobService(repo)
-        job_service.add_job("Software Engineer", "Meta", date(2026, 11, 11), "applied")
-        assert job_service.get_all_jobs(["online aessment"]) == []
+        job_service.add_job(
+            user_id, "Software Engineer", "Meta", date(2026, 11, 11), "applied"
+        )
+        assert job_service.get_all_jobs(user_id, ["online aessment"]) == []
 
-    def test_list_jobs_returns_nothing(self, connection):
+    def test_list_jobs_returns_nothing(self, connection, user_id):
         repo = job_repository.JobRepository(connection)
         job_service = JobService(repo)
-        assert job_service.get_all_jobs(["Cool", "beans"]) == []
+        assert job_service.get_all_jobs(user_id, ["Cool", "beans"]) == []
 
     def test_list_jobs_throws_job_retrieval_error(self):
         fake_repo = MagicMock()
@@ -132,7 +140,7 @@ class TestListAllJobs:
         job_service = JobService(fake_repo)
 
         with pytest.raises(JobRetrievalError):
-            job_service.get_all_jobs([])
+            job_service.get_all_jobs(1, [])
 
 
 class TestUpdateStatus:
@@ -142,9 +150,9 @@ class TestUpdateStatus:
         mock_repo.update_job_status.return_value = repo_result
         service = JobService(mock_repo)
 
-        assert service.update_status(1, "interview") is repo_result
+        assert service.update_status(1, 1, "interview") is repo_result
         mock_repo.update_job_status.assert_called_once_with(
-            job_id=1, new_status="interview"
+            user_id=1, job_id=1, new_status="interview"
         )
 
     def test_update_status_wraps_db_error(self):
@@ -153,22 +161,26 @@ class TestUpdateStatus:
         service = JobService(mock_repo)
 
         with pytest.raises(JobUpdateError):
-            service.update_status(1, "interview")
+            service.update_status(1, 1, "interview")
 
-    def test_update_status_returns_1_row(self, connection):
+    def test_update_status_returns_1_row(self, connection, user_id):
         # arrange
         repo = job_repository.JobRepository(connection)
         job_service = JobService(repo)
-        job_service.add_job("Software Engineer", "Meta", date(2026, 11, 11), "applied")
-        res = job_service.update_status(1, "interview")
+        job_service.add_job(
+            user_id, "Software Engineer", "Meta", date(2026, 11, 11), "applied"
+        )
+        res = job_service.update_status(user_id, 1, "interview")
         assert res == 1
 
-    def test_update_status_fail_update(self, connection):
+    def test_update_status_fail_update(self, connection, user_id):
         repo = job_repository.JobRepository(connection)
         job_service = JobService(repo)
-        job_service.add_job("Software Engineer", "Meta", date(2026, 11, 11), "applied")
+        job_service.add_job(
+            user_id, "Software Engineer", "Meta", date(2026, 11, 11), "applied"
+        )
         with pytest.raises(JobValidationError):
-            job_service.update_status(1, "banana")
+            job_service.update_status(user_id, 1, "banana")
 
 
 class TestDelete:
@@ -178,15 +190,15 @@ class TestDelete:
         mock_repo.delete_job.return_value = repo_result
         service = JobService(mock_repo)
 
-        assert service.delete_job_from_db(1) is repo_result
-        mock_repo.delete_job.assert_called_once_with(1)
+        assert service.delete_job_from_db(1, 1) is repo_result
+        mock_repo.delete_job.assert_called_once_with(1, 1)
 
     def test_delete_job_throws_job_deletion_error(self):
         mock_repo = MagicMock()
         mock_repo.delete_job.side_effect = DatabaseError("database broke :( ")
         service = JobService(mock_repo)
         with pytest.raises(JobDeletionError):
-            service.delete_job_from_db(1)
+            service.delete_job_from_db(1, 1)
 
 
 class TestNotifications:
@@ -400,7 +412,6 @@ class TestAuthService:
 
         auth_repo.add_user.assert_not_called()
 
-
     def test_rotate_key_unknown_user_raises(self):
         # repo.get_user_id_by_username returns None -> JubiAuthenticationError,
         # and nothing was revoked or inserted.
@@ -416,7 +427,6 @@ class TestAuthService:
 
         auth_repo.rotate_keys.assert_not_called()
 
-    
     def test_rotate_key_revokes_then_inserts(self):
         # The old keys are revoked for that user id, and a new hash is inserted.
         # The value returned is the plaintext key, and what was inserted is its
@@ -438,9 +448,7 @@ class TestAuthService:
 
         args = auth_repo.rotate_keys.call_args.args
 
-        assert args[1] != new_key 
-
-
+        assert args[1] != new_key
 
     def test_rotate_key_works_when_user_has_no_active_key(self):
         # repo.revoke_api_keys returns None (nothing was active) -> rotate_key
@@ -451,18 +459,13 @@ class TestAuthService:
         auth_repo.add_user.return_value = (1, datetime.now())
         auth_repo.revoke_api_keys.return_value = None
 
-
         auth_service = AuthService(auth_repo)
         auth_service.add_user("akli", "password")
-
 
         new_key = auth_service.rotate_key("akli")
         auth_repo.rotate_keys.assert_called_once()
 
         assert new_key.startswith("jubi_api_")
-            
-
-
 
     def test_get_user_by_api_key_looks_up_the_hash(self):
         # The repository is asked for the SHA-256 of the key, never the raw key.
@@ -470,17 +473,16 @@ class TestAuthService:
         auth_repo = MagicMock(spec=AuthRepository)
         auth_repo.get_password_hash.return_value = None
         auth_repo.add_user.return_value = (1, datetime.now())
-        
+
         auth_service = AuthService(auth_repo)
         _, api_key = auth_service.add_user("akli", "password")
 
         auth_service.get_user_by_API_key(api_key)
 
         args = auth_repo.get_user_by_api_key.call_args.args
-        
+
         assert args[0] != api_key
-        assert not args[0].startswith("jubi_api_") 
-        
+        assert not args[0].startswith("jubi_api_")
 
     def test_get_user_by_api_key_unknown_raises(self):
         # repo.get_user_by_api_key returns None -> JubiAuthenticationError.
@@ -492,8 +494,5 @@ class TestAuthService:
         auth_service = AuthService(auth_repo)
         _, api_key = auth_service.add_user("akli", "password")
 
-
         with pytest.raises(JubiAuthenticationError):
             auth_service.get_user_by_API_key(api_key)
-
-

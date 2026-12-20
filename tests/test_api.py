@@ -21,17 +21,23 @@ from fpdf import FPDF
 from jubi.api.api import app
 from jubi.api.core.models.job import Job, JobStatus
 from jubi.api.core.models.resume_analysis import ResumeAnalysisRequest
+from jubi.api.core.services.auth_service import AuthService
 from jubi.api.core.services.job_service import JobService
 from jubi.api.core.services.notification_service import NotificationService
 from jubi.api.core.services.resume_service import ResumeService
 from jubi.api.dependencies import (
+    get_auth_service,
     get_current_user,
     get_job_service,
     get_notification_service,
     get_resume_service,
 )
 from jubi.api.exception_handlers import SERVER_ERROR_DETAIL
-from jubi.exceptions.exceptions import JobRetrievalError, JobValidationError
+from jubi.exceptions.exceptions import (
+    JobRetrievalError,
+    JobValidationError,
+    JubiAuthenticationError,
+)
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -62,6 +68,18 @@ def fake_notification_service():
 def fixed_user_id():
     return 1
 
+@pytest.fixture
+def fake_auth_service():
+    auth = MagicMock(spec=AuthService)
+
+    def authenticate(api_key):
+        if api_key == "JUBI_API_KEY_REAL":
+            return 1
+        raise JubiAuthenticationError
+
+    auth.get_user_by_API_key.side_effect = authenticate
+    return auth
+
 
 @pytest.fixture
 def client(
@@ -76,6 +94,18 @@ def client(
         fake_notification_service
     )
     app.dependency_overrides[get_current_user] = lambda: fixed_user_id
+    yield TestClient(app)
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def auth_client(
+    fake_job_service, fake_resume_service, fake_notification_service, fake_auth_service
+):
+    app.dependency_overrides[get_job_service] = lambda: fake_job_service
+    app.dependency_overrides[get_resume_service] = lambda: fake_resume_service
+    app.dependency_overrides[get_notification_service] = lambda: fake_notification_service
+    app.dependency_overrides[get_auth_service] = lambda : fake_auth_service
     yield TestClient(app)
     app.dependency_overrides.clear()
 
@@ -252,10 +282,12 @@ class Test_Resume:
 
 
 class Test_Auth:
-    def test_missing_key_401(self, client):
+    def test_missing_key_401(self, auth_client):
         # GET /jobs/ with no X-API-Key header -> 401.
-        pytest.skip("TODO")
+        res = auth_client.get("/jobs/")
+        assert res.status_code == 401
 
-    def test_wrong_key_401(self, client):
+    def test_wrong_key_401(self, auth_client):
         # GET /jobs/ with X-API-Key: wrong -> 401.
-        pytest.skip("TODO")
+        res = auth_client.get("/jobs/", headers={"X-API-Key": "bad_api_key"})
+        assert res.status_code == 401

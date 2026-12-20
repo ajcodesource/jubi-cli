@@ -8,7 +8,6 @@ Needs: AuthRepository, AuthService, JubiAuthenticationError, and the
 `connection` fixture from conftest.py (it opens the connection the way the app does).
 """
 
-
 import pytest
 
 from jubi.api.core.repository.auth_repository import AuthRepository
@@ -27,16 +26,14 @@ class TestAuthFlow:
 
         _, api_key = auth_service.add_user("akliamrous", "password")
 
-
         assert auth_service.get_user_by_API_key(api_key) == 1
-
 
     def test_rotate_key_replaces_old_key(self, connection):
         # add_user -> rotate_key(username) -> the old key now raises
         # JubiAuthenticationError, and the new key returns the user's id.
         auth_repo = AuthRepository(connection)
         auth_service = AuthService(auth_repo)
-        
+
         _, api_key = auth_service.add_user("akliamrous", "password")
 
         new_key = auth_service.rotate_key("akliamrous")

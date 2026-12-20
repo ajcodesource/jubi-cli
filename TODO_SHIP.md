@@ -89,40 +89,40 @@ Do the steps in order. Each one ends with something you can run.
 
 ### Step 5: give jobs an owner
 - [x] Wipe the jobs in your local database by hand: `TRUNCATE status_history, jobs;`. Production starts empty, so there's nothing to keep.
-- [ ] Add migration `006`: `ALTER TABLE jobs ADD COLUMN user_id INT NOT NULL REFERENCES users(user_id)`, and make `resumes.user_id` `NOT NULL` too. It's one file, so it runs in one transaction.
-- [ ] In `job_repository.py`, every method takes `user_id`:
+- [x] Add migration `006`: `ALTER TABLE jobs ADD COLUMN user_id INT NOT NULL REFERENCES users(user_id)`, and make `resumes.user_id` `NOT NULL` too. It's one file, so it runs in one transaction.
+- [x] In `job_repository.py`, every method takes `user_id`:
     - `INSERT` writes it
     - every `SELECT`, `UPDATE` and `DELETE` adds `AND user_id = %s`
     - status history joins `jobs` and filters on `jobs.user_id`
-- [ ] `JobService` passes `user_id` through. Every jobs route takes `user_id: Annotated[int, Depends(get_current_user)]` and hands it to the service.
-- [ ] You don't need any new 404 code. A `DELETE` or `PATCH` on another user's job matches 0 rows, so the route's existing 404 fires. History finds no rows, so it 404s as well. "Not yours" and "doesn't exist" look the same from outside, and that's the point (this is why it's a 404 and not a 403).
-- [ ] Update `test_repositories.py` and `test_services.py` for the new `user_id` parameter. conftest already has `user_id` and `other_user_id` fixtures.
+- [x] `JobService` passes `user_id` through. Every jobs route takes `user_id: Annotated[int, Depends(get_current_user)]` and hands it to the service.
+- [x] You don't need any new 404 code. A `DELETE` or `PATCH` on another user's job matches 0 rows, so the route's existing 404 fires. History finds no rows, so it 404s as well. "Not yours" and "doesn't exist" look the same from outside, and that's the point (this is why it's a 404 and not a 403).
+- [x] Update `test_repositories.py` and `test_services.py` for the new `user_id` parameter. conftest already has `user_id` and `other_user_id` fixtures.
 
 ### Step 6: CLI config and `jubi login`
-- [ ] `src/jubi/client/config.py` has `load()` and `save(api_url, api_key)`. They read and write JSON at `platformdirs.user_config_path("jubi") / "config.json"`. Create the folder if needed, and `chmod` the file to `0o600`.
-- [ ] The API URL comes from `JUBI_API_URL` if it's set, then the config file, then `http://127.0.0.1:8000`.
-- [ ] Rewrite `auth_cmd.login`. It takes no arguments, prompts for the API URL (defaulting to the current one) and the key (`hide_input=True`), saves both, then calls `GET /jobs/` and says whether the key works.
-- [ ] Register it with `cli.add_command(login)`, and delete the empty `auth` group in `main.py`.
+- [x] `src/jubi/client/config.py` has `load()` and `save(api_url, api_key)`. They read and write JSON at `platformdirs.user_config_path("jubi") / "config.json"`. Create the folder if needed, and `chmod` the file to `0o600`.
+- [x] The API URL comes from `JUBI_API_URL` if it's set, then the config file, then `http://127.0.0.1:8000`.
+- [x] Rewrite `auth_cmd.login`. It takes no arguments, prompts for the API URL (defaulting to the current one) and the key (`hide_input=True`), saves both, then calls `GET /jobs/` and says whether the key works.
+- [x] Register it with `cli.add_command(login)`, and delete the empty `auth` group in `main.py`.
 
 ### Step 7: `controller.py` sends the key
-- [ ] Add one private helper, for example `_request(method, path, **kwargs)`. It builds the URL from the config, adds the `X-API-Key` header and sets a timeout. Use about 10 s, but give `analyze` about 120 s, because Gemini still runs inside the request. Every controller function goes through it, and every hardcoded `http://127.0.0.1:8000` goes away.
-- [ ] If no key is saved yet, stop with "Run `jubi login` first".
-- [ ] In `cmd.py`, a 401 response prints "Your API key was rejected. Run `jubi login`." Put that check in one place, such as a shared `_check(res)` helper, not in every command.
+- [x] Add one private helper, for example `_request(method, path, **kwargs)`. It builds the URL from the config, adds the `X-API-Key` header and sets a timeout. Use about 10 s, but give `analyze` about 120 s, because Gemini still runs inside the request. Every controller function goes through it, and every hardcoded `http://127.0.0.1:8000` goes away.
+- [x] If no key is saved yet, stop with "Run `jubi login` first".
+- [x] In `cmd.py`, a 401 response prints "Your API key was rejected. Run `jubi login`." Put that check in one place, such as a shared `_check(res)` helper, not in every command.
 
 ### Step 8: auth tests (the minimum)
-- [ ] `test_api.py`: `Test_Auth` (no key → 401, wrong key → 401)
-- [ ] `test_repositories.py`: with two users, user B's job list doesn't include user A's jobs, and B's update and delete of A's job both return 0
-- [ ] `test_commands.py`: `Test_Login` (saves the config, and a 401 says to run `jubi login`)
+- [x] `test_api.py`: `Test_Auth` (no key → 401, wrong key → 401)
+- [x] `test_repositories.py`: with two users, user B's job list doesn't include user A's jobs, and B's update and delete of A's job both return 0
+- [x] `test_commands.py`: `Test_Login` (saves the config, and a 401 says to run `jubi login`)
 
 ### Step 9: decouple the client from the server code
 Do this while you're rewriting `controller.py` in step 7. The goal is that `jubi` (the laptop CLI) imports nothing from `jubi.api`, and talks to the server only over HTTP.
-- [ ] `controller.postJob` sends a plain dict (`name`, `company`, `date_applied`, `status`) and no longer calls `Job.convert`. The server validates, and the CLI shows the 400 it gets back. This also covers the "server is the single source of truth" item in TODO.md's small fixes.
-- [ ] `cmd.list_jobs` parses the JSON as plain dicts and prints from them. The `--status` choices stay a constant in `cmd.py`, including the `oa` → `online assessment` mapping. Remove `Job` and `JobStatus` from the imports.
-- [ ] `controller.getAnalysis` builds its payload dict directly: `{"job_description": ..., "resume_id": ...}`. Remove the `ResumeAnalysisRequest` import.
+- [x] `controller.postJob` sends a plain dict (`name`, `company`, `date_applied`, `status`) and no longer calls `Job.convert`. The server validates, and the CLI shows the 400 it gets back. This also covers the "server is the single source of truth" item in TODO.md's small fixes.
+- [x] `cmd.list_jobs` parses the JSON as plain dicts and prints from them. The `--status` choices stay a constant in `cmd.py`, including the `oa` → `online assessment` mapping. Remove `Job` and `JobStatus` from the imports.
+- [x] `controller.getAnalysis` builds its payload dict directly: `{"job_description": ..., "resume_id": ...}`. Remove the `ResumeAnalysisRequest` import.
 - [ ] Remove the `JobValidationError` imports from `cmd.py` and `controller.py`, along with the `except JobValidationError` in `add`.
-- [ ] A test in `test_commands.py` that guards the boundary. Run it in a fresh interpreter, so other tests' imports don't count:
+- [x] A test in `test_commands.py` that guards the boundary. Run it in a fresh interpreter, so other tests' imports don't count:
   `subprocess.run([sys.executable, "-c", "import sys, jubi.main; assert not any(m.startswith('jubi.api') for m in sys.modules)"], check=True)`
-- [ ] Update the `add` and `list` tests if their fake responses or expected output changed.
+- [x] Update the `add` and `list` tests if their fake responses or expected output changed.
 - **Run:** `grep -rn "jubi.api\|jubi.exceptions" src/jubi/client src/jubi/main.py` finds nothing, and the new test passes.
 
 **Done when:**
