@@ -3,7 +3,7 @@ from pathlib import Path
 
 import click
 import requests
-from requests import RequestException, RequestException, Response
+from requests import RequestException, Response
 
 from jubi.client import config, controller
 

@@ -1,5 +1,6 @@
 import click
 from pyfiglet import Figlet
+
 from jubi.client import cmd
 
 
