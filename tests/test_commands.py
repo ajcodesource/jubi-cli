@@ -23,7 +23,7 @@ from click.testing import CliRunner
 from fpdf import FPDF
 from requests import RequestException
 
-from jubi.client import cmd, config, controller
+from jubi.client import commands, config, controller
 from jubi.main import cli
 
 # ---------------------------------------------------------------------------
@@ -341,7 +341,7 @@ class Test_Login:
         # The config file has both values and its permissions are 0o600.
 
 
-        monkeypatch.setattr(cmd.requests, "get", lambda *a, **kw: make_response(200, []))
+        monkeypatch.setattr(commands.requests, "get", lambda *a, **kw: make_response(200, []))
         monkeypatch.setattr(config, "config_file", lambda: tmp_path / "config.json")
         monkeypatch.delenv("JUBI_API_URL", raising=False)
         monkeypatch.delenv("JUBI_API_KEY", raising=False)

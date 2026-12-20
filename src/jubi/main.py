@@ -1,7 +1,7 @@
 import click
 from pyfiglet import Figlet
 
-from jubi.client import cmd
+from jubi.client import commands
 
 
 class JubiGroup(click.Group):
@@ -15,12 +15,12 @@ def cli():
     """Welcome to Jubi. A job tracker CLI made by Akli Amrous"""
 
 
-cli.add_command(cmd.add)
-cli.add_command(cmd.list_jobs)
-cli.add_command(cmd.delete)
-cli.add_command(cmd.update)
-cli.add_command(cmd.analyze)
-cli.add_command(cmd.upload)
-cli.add_command(cmd.history)
-cli.add_command(cmd.resumes)
-cli.add_command(cmd.login)
+cli.add_command(commands.add)
+cli.add_command(commands.list_jobs)
+cli.add_command(commands.delete)
+cli.add_command(commands.update)
+cli.add_command(commands.analyze)
+cli.add_command(commands.upload)
+cli.add_command(commands.history)
+cli.add_command(commands.resumes)
+cli.add_command(commands.login)
