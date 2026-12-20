@@ -7,6 +7,11 @@ Most new grads looking for jobs in the tech industry know just how confusing, ti
 
 I wanted to make a tool that lives where almost every developer works, the terminal, that allows job seekers to easily keep track of their applications, resume versions, status histories and even get feedback on their experience through AI integration.
 
+
+## System Design
+
+![Jubi Architectural Diagram](img/Jubi.png)
+
 ### Full Documentation Coming Soon!
 
 (c) Akli Amrous
