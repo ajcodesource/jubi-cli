@@ -271,7 +271,7 @@ def resumes():
 def login():
     current = config.load()
     url = click.prompt("Please enter Jubi URL", default=current["api_url"])
-    key = click.prompt("Plesse enter your API key (Contact an admin to grant you one)", hide_input=True, default=current["api_key"] )
+    key = click.prompt("Plese enter your API key (Contact an admin to grant you one)", hide_input=True, show_default=False, default=current["api_key"] )
     
 
     try:

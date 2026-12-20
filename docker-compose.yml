@@ -1,0 +1,52 @@
+# Local development: the API and its own Postgres, on your laptop.
+# (Production on AWS uses a different file: api + caddy, with RDS as the database.)
+#
+# Start:      docker compose up -d --build
+# Logs:       docker compose logs -f api
+# Admin:      docker compose exec api jubi-admin create-user
+# psql:       docker compose exec postgres psql -U jubi
+# Stop:       docker compose down        (keeps the data)
+# Wipe data:  docker compose down -v     (deletes the volume too)
+
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    # WEBHOOK, GEMINI_API and TESTDATABASE come from your .env ...
+    env_file: .env
+    # ... but DATABASE is overridden here. Entries under environment: win over
+    # env_file. Inside Compose the database host is the service name "postgres",
+    # and your .env keeps "localhost" for running the API and tests outside Docker.
+    environment:
+      DATABASE: "dbname=jubi user=jubi password=jubi host=postgres"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      # The slim image has no curl, so use Python. urlopen raises on a 503,
+      # which makes the check fail.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  postgres:
+    image: postgres:17
+    # Local-only credentials. The image creates this user and database the
+    # first time it starts with an empty volume.
+    environment:
+      POSTGRES_USER: jubi
+      POSTGRES_PASSWORD: jubi
+      POSTGRES_DB: jubi
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "jubi", "-d", "jubi"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:

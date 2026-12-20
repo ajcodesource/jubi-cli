@@ -134,16 +134,16 @@ Do this while you're rewriting `controller.py` in step 7. The goal is that `jubi
 
 ## 3. Docker on your laptop (Thu)
 
-- [ ] **Split the dependencies in `pyproject.toml`** (do this first, because the Dockerfile depends on it)
-    - [ ] `dependencies` keeps only what the CLI needs: `requests`, `click`, `platformdirs` and `pyfiglet`. Check that `import jubi.main` still works in a clean environment, and drop `rich-click` if nothing imports it.
-    - [ ] `[project.optional-dependencies] server = [...]` gets everything else: `fastapi[standard]`, `psycopg[binary,pool]`, `pypdf`, `google-genai`, `argon2-cffi`, `pydantic-settings`, `python-multipart`, and so on. Check `uv sync --extra server` and `uv run pytest` still work.
-    - [ ] Move `fpdf2` to the `dev` dependency group (only the tests use it). Check that `python-dotenv` is still used, and remove it if not.
-    - [ ] On your laptop, `uv tool install .` now installs only the client packages. The Dockerfile uses `uv sync --extra server`.
-- [ ] A `Dockerfile`: multi-stage, built with uv. It runs the API with `fastapi run` or `uvicorn jubi.api.api:app --host 0.0.0.0 --port 8000`.
-- [ ] A `.dockerignore` that leaves out `.env`, `.venv`, `.git`, `scratch` and the caches
+- [x] **Split the dependencies in `pyproject.toml`** (do this first, because the Dockerfile depends on it)
+    - [x] `dependencies` keeps only what the CLI needs: `requests`, `click`, `platformdirs` and `pyfiglet`. Check that `import jubi.main` still works in a clean environment, and drop `rich-click` if nothing imports it.
+    - [x] `[project.optional-dependencies] server = [...]` gets everything else: `fastapi[standard]`, `psycopg[binary,pool]`, `pypdf`, `google-genai`, `argon2-cffi`, `pydantic-settings`, `python-multipart`, and so on. Check `uv sync --extra server` and `uv run pytest` still work.
+    - [x] Move `fpdf2` to the `dev` dependency group (only the tests use it). Check that `python-dotenv` is still used, and remove it if not.
+    - [x] On your laptop, `uv tool install .` now installs only the client packages. The Dockerfile uses `uv sync --extra server`.
+- [x] A `Dockerfile`: multi-stage, built with uv. It runs the API with `fastapi run` or `uvicorn jubi.api.api:app --host 0.0.0.0 --port 8000`.
+- [x] A `.dockerignore` that leaves out `.env`, `.venv`, `.git`, `scratch` and the caches
 - [ ] `docker-compose.yml` with `api` and a local `postgres`, using `env_file: .env`. Inside Compose, `DATABASE` points at the host `postgres`, not `localhost`.
-- [ ] `/health` runs `SELECT 1` through the pool and returns 503 if that fails. Remove its `status_code` parameter (FastAPI treats it as a query parameter). Use `/health` as the Compose `healthcheck`.
-- [ ] In `lifespan`, the connection used for migrations is never closed. Open it with `with`.
+- [x] `/health` runs `SELECT 1` through the pool and returns 503 if that fails. Remove its `status_code` parameter (FastAPI treats it as a query parameter). Use `/health` as the Compose `healthcheck`.
+- [x] In `lifespan`, the connection used for migrations is never closed. Open it with `with`.
 - [ ] Run the whole flow against the containers:
     1. `docker compose exec api jubi-admin create-user`
     2. `jubi login`

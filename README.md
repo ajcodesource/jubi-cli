@@ -10,7 +10,7 @@ I wanted to make a tool that lives where almost every developer works, the termi
 
 ## System Design
 
-![Jubi Architectural Diagram](img/Jubi.png)
+![Jubi Architectural Diagram](docs/img/Jubi.png)
 
 ### Full Documentation Coming Soon!
 

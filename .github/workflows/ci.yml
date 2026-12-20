@@ -43,7 +43,7 @@ jobs:
 
       # --locked fails if uv.lock is out of date with pyproject.toml.
       # uv also installs the Python version that requires-python asks for.
-      - run: uv sync --locked
+      - run: uv sync --extra server --locked
 
       - run: uv run ruff check
 

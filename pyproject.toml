@@ -11,25 +11,27 @@ classifiers = [
 dependencies = [
     "requests (>=2.34.2,<3.0.0)",
     "click (>=8.4.2,<9.0.0)",
-    "pydantic>=2.13.4,<3.0.0",
-    "python-dotenv>=1.2.3",
     "pyfiglet>=1.0.4",
-    "fastapi[standard]>=0.141.1",
-    "rich-click>=1.9.9",
-    "psycopg[binary,pool]>=3.3.6",
-    "pypdf>=6.21.4",
     "platformdirs>=4.14.0",
-    "google-genai>=2.34.0",
-    "fpdf2>=2.9.0",
-    "pydantic-settings>=2.15.0",
-    "python-multipart>=0.0.32",
-    "httpx2>=2.18.1",
-    "argon2-cffi>=25.1.0",
+    
 ]
 
 [project.scripts]
 jubi = "jubi.main:cli"
 jubi-admin = "jubi.admin:cli"
+
+[project.optional-dependencies]
+server = [
+    "pydantic>=2.13.4,<3.0.0",
+    "fastapi[standard]>=0.141.1",
+    "psycopg[binary,pool]>=3.3.6",
+    "pypdf>=6.21.4",
+    "google-genai>=2.34.0",
+    "pydantic-settings>=2.15.0",
+    "python-multipart>=0.0.32",
+    "httpx2>=2.18.1",
+    "argon2-cffi>=25.1.0",
+]
 
 [build-system]
 requires = ["uv_build>=0.12.9,<0.13.0"]
@@ -39,6 +41,7 @@ build-backend = "uv_build"
 dev = [
     "pytest>=9.1.1",
     "ruff>=0.17.2",
+    "fpdf2>=2.9.0",
 ]
 
 [tool.fastapi]

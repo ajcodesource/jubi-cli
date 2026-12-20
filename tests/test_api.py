@@ -17,6 +17,7 @@ from unittest.mock import MagicMock
 import pytest
 from fastapi.testclient import TestClient
 from fpdf import FPDF
+from psycopg_pool import ConnectionPool, PoolTimeout
 
 from jubi.api.api import app
 from jubi.api.core.models.job import Job, JobStatus
@@ -30,6 +31,7 @@ from jubi.api.dependencies import (
     get_current_user,
     get_job_service,
     get_notification_service,
+    get_pool,
     get_resume_service,
 )
 from jubi.api.exception_handlers import SERVER_ERROR_DETAIL
@@ -82,12 +84,26 @@ def fake_auth_service():
 
 
 @pytest.fixture
+def fake_pool():
+    # Stand-in for the ConnectionPool that lifespan would create. A MagicMock
+    # works as a context manager, so `with pool.connection(...) as conn:` and
+    # `conn.execute(...)` succeed. Set connection.side_effect to simulate a
+    # database that's down.
+    return MagicMock(spec=ConnectionPool)
+
+
+@pytest.fixture
 def client(
-    fake_job_service, fake_resume_service, fake_notification_service, fixed_user_id
+    fake_job_service,
+    fake_resume_service,
+    fake_notification_service,
+    fixed_user_id,
+    fake_pool,
 ):
     # Set app.dependency_overrides for the job, resume and notification services,
     # and override get_user_id to return a fixed id (e.g. 1).
     # Yield TestClient(app), then app.dependency_overrides.clear().
+    app.dependency_overrides[get_pool] = lambda: fake_pool
     app.dependency_overrides[get_job_service] = lambda: fake_job_service
     app.dependency_overrides[get_resume_service] = lambda: fake_resume_service
     app.dependency_overrides[get_notification_service] = lambda: (
@@ -131,6 +147,12 @@ class Test_Health:
         res = client.get("/health")
         assert res.status_code == 200
         assert res.json()["status"] == "ok"
+
+    def test_health_db_unavailable(self, client, fake_pool):
+        # No connection within the timeout (database down) -> 503, not 500.
+        fake_pool.connection.side_effect = PoolTimeout("no connection")
+        res = client.get("/health")
+        assert res.status_code == 503
 
 
 # ---------------------------------------------------------------------------

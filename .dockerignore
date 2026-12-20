@@ -1,0 +1,32 @@
+# Version control
+.git
+.gitignore
+
+# Dependencies (install fresh inside the container)
+__pycache__/
+*.pyc
+.DS_Store
+.ruff_cache/
+.pytest_cache/
+.claude/
+
+# Build artifacts
+dist/
+build/
+
+# Secrets & local environment
+.env
+.env.*
+*.pem
+*.key
+.vscode
+.venv
+.idea
+# Logs, docs & OS files
+**/*.log
+**/*.md
+!README.md
+!prompt.md
+.DS_Store
+Dockerfile*
+.dockerignore
