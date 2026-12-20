@@ -119,7 +119,7 @@ Do this while you're rewriting `controller.py` in step 7. The goal is that `jubi
 - [x] `controller.postJob` sends a plain dict (`name`, `company`, `date_applied`, `status`) and no longer calls `Job.convert`. The server validates, and the CLI shows the 400 it gets back. This also covers the "server is the single source of truth" item in TODO.md's small fixes.
 - [x] `cmd.list_jobs` parses the JSON as plain dicts and prints from them. The `--status` choices stay a constant in `cmd.py`, including the `oa` → `online assessment` mapping. Remove `Job` and `JobStatus` from the imports.
 - [x] `controller.getAnalysis` builds its payload dict directly: `{"job_description": ..., "resume_id": ...}`. Remove the `ResumeAnalysisRequest` import.
-- [ ] Remove the `JobValidationError` imports from `cmd.py` and `controller.py`, along with the `except JobValidationError` in `add`.
+- [x] Remove the `JobValidationError` imports from `cmd.py` and `controller.py`, along with the `except JobValidationError` in `add`.
 - [x] A test in `test_commands.py` that guards the boundary. Run it in a fresh interpreter, so other tests' imports don't count:
   `subprocess.run([sys.executable, "-c", "import sys, jubi.main; assert not any(m.startswith('jubi.api') for m in sys.modules)"], check=True)`
 - [x] Update the `add` and `list` tests if their fake responses or expected output changed.
