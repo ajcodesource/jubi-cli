@@ -10,7 +10,7 @@ ENV_DIR = Path(__file__).resolve().parents[4] / ".env"
 class Settings(BaseSettings):
     webhook: str
     database: str
-    testdatabase: str
+    testdatabase: str | None = None
     gemini_api: SecretStr
     env_dir: Path = ENV_DIR
 
