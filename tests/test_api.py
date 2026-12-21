@@ -70,6 +70,7 @@ def fake_notification_service():
 def fixed_user_id():
     return 1
 
+
 @pytest.fixture
 def fake_auth_service():
     auth = MagicMock(spec=AuthService)
@@ -120,8 +121,10 @@ def auth_client(
 ):
     app.dependency_overrides[get_job_service] = lambda: fake_job_service
     app.dependency_overrides[get_resume_service] = lambda: fake_resume_service
-    app.dependency_overrides[get_notification_service] = lambda: fake_notification_service
-    app.dependency_overrides[get_auth_service] = lambda : fake_auth_service
+    app.dependency_overrides[get_notification_service] = lambda: (
+        fake_notification_service
+    )
+    app.dependency_overrides[get_auth_service] = lambda: fake_auth_service
     yield TestClient(app)
     app.dependency_overrides.clear()
 

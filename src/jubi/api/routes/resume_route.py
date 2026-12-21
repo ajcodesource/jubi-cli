@@ -21,6 +21,7 @@ from jubi.api.dependencies import (
 )
 from jubi.exceptions.exceptions import (
     NotificationError,
+    ResumeAccessError,
 )
 
 router = APIRouter(
@@ -85,8 +86,14 @@ def get_resume_analysis(
     notification: Annotated[NotificationService, Depends(get_notification_service)],
     user_id: Annotated[int, Depends(get_current_user)],
 ):
-    most_recent = service.get_most_recent_resume(user_id).resume_id
-    resume_id = request.resume_id if request.resume_id else most_recent
+    try:
+        most_recent = service.get_most_recent_resume(user_id).resume_id
+        resume_id = request.resume_id if request.resume_id else most_recent
+
+    except ResumeAccessError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="No resumes found"
+        )
 
     response = service.analyze_resume(user_id, resume_id, request.job_description)
 

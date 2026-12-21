@@ -31,7 +31,6 @@ from jubi.main import cli
 # ---------------------------------------------------------------------------
 
 
-
 @pytest.fixture
 def make_resume():
     # A tiny real PDF with some text in it (fpdf2 is installed).
@@ -340,15 +339,16 @@ class Test_Login:
         # Point the config path at tmp_path, run `login` with input=URL + key.
         # The config file has both values and its permissions are 0o600.
 
-
-        monkeypatch.setattr(commands.requests, "get", lambda *a, **kw: make_response(200, []))
+        monkeypatch.setattr(
+            commands.requests, "get", lambda *a, **kw: make_response(200, [])
+        )
         monkeypatch.setattr(config, "config_file", lambda: tmp_path / "config.json")
         monkeypatch.delenv("JUBI_API_URL", raising=False)
         monkeypatch.delenv("JUBI_API_KEY", raising=False)
         url = "http://127.0.0.1:8000"
         key = "jubi_api_key_5urus8ei39u5u5"
         res = runner.invoke(cli, ["login"], input=f"{url}\n{key}\n")
-        
+
         cfg = json.loads((tmp_path / "config.json").read_text())
         assert res.exit_code == 0
         assert res.stderr == ""
@@ -356,20 +356,19 @@ class Test_Login:
         assert cfg.get("api_url") == url
         assert (tmp_path / "config.json").stat().st_mode & 0o777 == 0o600
 
-    def test_401_says_run_login(self, runner, patch_controller, make_response, monkeypatch):
+    def test_401_says_run_login(
+        self, runner, patch_controller, make_response, monkeypatch
+    ):
         # Any command getting a 401 -> exit 1, output mentions `jubi login`.
         # This is the message planned in TODO_SHIP step 7. Match it to whatever
         # you actually write. Goes to stderr.
         # expected = "Error: Your API key was rejected. Run `jubi login`.\n"
         fake_response = make_response(401, {})
-                    
+
         patch_controller("getJobs", returns=fake_response)
-        res = runner.invoke(cli,["list"])
+        res = runner.invoke(cli, ["list"])
         assert res.exit_code == 1
         assert "Run `jubi login`" in res.stderr
-
-
-        
 
 
 # ---------------------------------------------------------------------------

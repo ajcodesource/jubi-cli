@@ -29,11 +29,15 @@ def _request(method: str, path: str, **kwargs) -> req.Response:
     cfg = config.load()
 
     if cfg.get("api_key") is None:
-        raise click.ClickException("Your API key has not be configured. Run `jubi login` first")
+        raise click.ClickException(
+            "Your API key has not be configured. Run `jubi login` first"
+        )
 
     api_url = cfg.get("api_url")
     if api_url is None:
-        raise click.ClickException("Your configuration file has been corrupted! Run `jubi login` to reset it")
+        raise click.ClickException(
+            "Your configuration file has been corrupted! Run `jubi login` to reset it"
+        )
 
     req_url = f"{api_url.rstrip('/')}/{path.lstrip('/')}"
     headers = {**kwargs.get("headers", {}), "X-API-Key": cfg["api_key"]}
@@ -96,4 +100,3 @@ def getAnalysis(resume_id: int | None, job_desc: Path) -> req.Response:
     # TODO: POST /resume/analyze with timeout=ANALYZE_TIMEOUT
     payload = {"job_description": job_desc.read_text(), "resume_id": resume_id}
     return _request("POST", "/resume/analyze", json=payload, timeout=ANALYZE_TIMEOUT)
-

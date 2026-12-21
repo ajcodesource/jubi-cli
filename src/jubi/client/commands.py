@@ -25,12 +25,11 @@ STATUS_ALIASES = {"oa": "online assessment"}
 def _normalize_status(status: str) -> str:
     return STATUS_ALIASES.get(status.lower(), status.lower())
 
+
 def _check(res: Response) -> None:
     """Exit with a hint to log in again if the API rejected our key."""
     if res.status_code == 401:
-        raise click.ClickException(
-            "Your API key was rejected. Run `jubi login`."
-        )
+        raise click.ClickException("Your API key was rejected. Run `jubi login`.")
 
 
 def _error_message(res: Response) -> str:
@@ -252,7 +251,7 @@ def resumes():
         raise click.ClickException(SERVER_UNREACHABLE)
 
     _check(res)
-    
+
     if res.status_code == 404:
         raise click.ClickException("No resumes were found")
 
@@ -267,16 +266,21 @@ def resumes():
                 f"({resume['resume_id']}) {resume['file_name']} {resume['upload_date']}"
             )
 
+
 @click.command(name="login", help="Save the API URL and your API key")
 def login():
     current = config.load()
     url = click.prompt("Please enter Jubi URL", default=current["api_url"])
-    key = click.prompt("Plese enter your API key (Contact an admin to grant you one)", hide_input=True, show_default=False, default=current["api_key"] )
-    
+    key = click.prompt(
+        "Plese enter your API key (Contact an admin to grant you one)",
+        hide_input=True,
+        show_default=False,
+        default=current["api_key"],
+    )
 
     try:
         res = requests.get(f"{url}/jobs/", headers={"X-API-Key": key}, timeout=10)
-        
+
         if res.status_code == 401:
             raise click.ClickException("The API key was rejected.")
 

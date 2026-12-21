@@ -47,7 +47,7 @@ def create_user(username, password):
             raise click.ClickException("This user already exists")
 
         click.echo(
-            f"Successfully created account for {username} on {date_created.date}."
+            f"Successfully created account for {username} on {date_created.date()}."
         )
         click.echo(f"API KEY: {api_key}")
         click.echo(

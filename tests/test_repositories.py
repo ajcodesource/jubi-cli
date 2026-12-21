@@ -187,9 +187,7 @@ class TestJobOwnership:
             user_id, "Software Engineer", "Acme", datetime(2026, 12, 1), "applied"
         )
 
-    def test_list_excludes_other_users_jobs(
-        self, repo, user_id, other_user_id, job_a
-    ):
+    def test_list_excludes_other_users_jobs(self, repo, user_id, other_user_id, job_a):
         job_b = repo.add_job(
             other_user_id, "Data Engineer", "Globex", datetime(2026, 12, 2), "applied"
         )
@@ -223,9 +221,7 @@ class TestJobOwnership:
         assert [row[0] for row in repo.list_all_jobs(user_id, [])] == [job_a]
         assert len(repo.get_status_history(user_id, job_a)) == 1
 
-    def test_history_of_other_users_job_is_empty(
-        self, repo, other_user_id, job_a
-    ):
+    def test_history_of_other_users_job_is_empty(self, repo, other_user_id, job_a):
         assert repo.get_status_history(other_user_id, job_a) == []
 
 

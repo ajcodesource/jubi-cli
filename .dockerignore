@@ -26,7 +26,7 @@ build/
 **/*.log
 **/*.md
 !README.md
-!prompt.md
+!**/prompt.md
 .DS_Store
 Dockerfile*
 .dockerignore
