@@ -72,7 +72,7 @@ Jubi asks for the date and status. Press Enter to accept the defaults.
 
 | Command | What it does |
 |---|---|
-| `jubi add "Software Engineer" "Acme"` | Track a new application |
+| `jubi add "Robotics Engineer" "Eggman Empire Robotics Division"` | Track a new application |
 | `jubi list` | List your applications |
 | `jubi list --status interview` | List only the applications with that status |
 | `jubi update 1 --status interview` | Change the status of job 1 |
