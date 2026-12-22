@@ -9,6 +9,8 @@ Most new grads looking for jobs in the tech industry know just how confusing, ti
 
 I wanted to make a tool that lives where almost every developer works, the terminal, that allows job seekers to easily keep track of their applications, resume versions, status histories and even get feedback on their experience through AI integration.
 
+I used AI for planning, test outlines, Docker and CI setup, and some debugging, which also gave me experience in agentic coding workflows.
+
 
 ## System Design
 
