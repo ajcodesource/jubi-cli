@@ -1,4 +1,6 @@
 # 💼 Jubi
+![Workflow Status](https://github.com/ajcodesource/jubi-cli/actions/workflows/ci.yml/badge.svg)
+
 
 Jubi is a CLI tool that allows you to keep track of your job applications and resumes right in the terminal!
 
