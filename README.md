@@ -62,7 +62,7 @@ Press Enter to accept the default URL, then paste your API key. The key stays hi
 ### 5. Add your first job
 
 ```bash
-jubi add "Software Engineer" "Acme"
+jubi add "Software Engineer - Bioinformatics" "Umbrella Corporation"
 jubi list
 ```
 
